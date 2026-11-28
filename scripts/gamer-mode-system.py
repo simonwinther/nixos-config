@@ -11,7 +11,8 @@ import sys
 DIRECTORY = Path('/run/gamer-mode-system')
 OVERRIDES = Path('/run/systemd/system')
 GROUPS = {
-    'tailscale': ('tailscaled.service',),
+    'tailscale': ('tailscaled-set.service', 'tailscaled-autoconnect.service',
+                  'tailscale-wait-online.service', 'tailscaled.service'),
     'docker': ('docker.socket', 'docker.service', 'containerd.service'),
     'printing': ('cups.socket', 'cups.path', 'cups-browsed.service', 'cups.service'),
     'firmware': ('fwupd-refresh.timer', 'fwupd-refresh.service', 'fwupd.service'),

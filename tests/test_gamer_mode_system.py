@@ -77,7 +77,7 @@ class SystemGamingModeTest(unittest.TestCase):
         self.firmware_status = 'u 5'
         self.toggle('on')
         state = json.loads((mode.DIRECTORY / 'state.json').read_text())
-        self.assertEqual(state['blocked'], ['tailscaled.service'])
+        self.assertEqual(state['blocked'], list(mode.GROUPS['tailscale']))
         self.assertIn('docker.service', self.active)
         self.assertIn('cups.service', self.active)
         self.assertIn('fwupd.service', self.active)
