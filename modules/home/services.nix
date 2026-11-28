@@ -134,10 +134,10 @@ in
       };
     # Why Chromium always uses RAM: a cold start takes 2-3 s before ChatGPT even
     # begins loading. Kept running without windows (about 650 MB idle), project
-    # windows open in about 0.6 s. The project-picker extension's background
-    # permission keeps it alive after the last window closes. Never restarted by
-    # rebuilds, which would close open browser windows.
-    desktop-browser = (service "Background browser" "${pkgs.chromium}/bin/chromium --no-startup-window") // {
+    # windows open in about 0.6 s. Keep it alive explicitly, even when no enabled
+    # extension requests background mode. Never restarted by rebuilds, which
+    # would close open browser windows.
+    desktop-browser = (service "Background browser" "${pkgs.chromium}/bin/chromium --no-startup-window --keep-alive-for-test") // {
       Unit = {
         Description = "Background browser";
         PartOf = [ "desktop-session.target" ];
