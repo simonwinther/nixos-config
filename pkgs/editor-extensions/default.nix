@@ -99,6 +99,7 @@ let
   # The source inventory also contains extensions from the migration that we no longer install.
   vscode = map (key: extensions.${key}) [
     "enkia.tokyo-night@1.1.2@undefined"
+    "google.colab@0.9.7@universal"
     "james-yu.latex-workshop@10.18.0@undefined"
     "ms-python.black-formatter@2026.6.0@undefined"
     "ms-python.debugpy@2026.6.0@linux-x64"

@@ -23,6 +23,14 @@ let
       "osd"
     ];
   };
+  vscode = unstable.vscode.overrideAttrs {
+    version = "1.148.0";
+    src = pkgs.fetchurl {
+      name = "VSCode_1.148.0_linux-x64.tar.gz";
+      url = "https://update.code.visualstudio.com/1.148.0/linux-x64/stable";
+      hash = "sha256-es2vAaHXonxVgoFW7D/b51uOCAkHD+zRDeAixJgqDxY=";
+    };
+  };
   select =
     row:
     if row.kind == "custom" then
@@ -38,6 +46,8 @@ let
         # Compiler wrappers also provide cc/c++; retain GCC as the default.
         if row.arch == "chatgpt-bin" then
           agentPackages.chatgpt
+        else if row.arch == "visual-studio-code-bin" then
+          vscode
         else if row.arch == "gcc-fortran" then
           lib.setPrio 30 (select row)
         else if row.arch == "clang" then

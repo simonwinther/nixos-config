@@ -1,4 +1,16 @@
 {
+  "google.colab@0.9.7@universal": {
+    "id": "google.colab",
+    "version": "0.9.7",
+    "platform": "universal",
+    "editors": [],
+    "publisher": "google",
+    "name": "colab",
+    "url": "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/google/vsextensions/colab/0.9.7/vspackage",
+    "hash": "sha256-jlG6jp7u3bgXQj2h6Ev27uH/f4/tZ+KTt014K5/sD9c=",
+    "archiveName": "google.colab-0.9.7-universal.vsix",
+    "retainedArchive": false
+  },
   "ms-python.python@2026.4.0@linux-x64": {
     "id": "ms-python.python",
     "version": "2026.4.0",
