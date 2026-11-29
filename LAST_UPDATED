@@ -46,7 +46,7 @@ pkgs/desktop-search.nix: 17/11/2026
 pkgs/desktop-tools.nix: 17/11/2026
 pkgs/desktop-transcode.nix: 28/10/2026
 pkgs/dictate.nix: 17/11/2026
-pkgs/editor-extensions: 17/11/2026
+pkgs/editor-extensions: 29/11/2026
 pkgs/extra-apps.nix: 17/11/2026
 pkgs/ferry.nix: 25/10/2026
 pkgs/file-picker.nix: 24/10/2026
