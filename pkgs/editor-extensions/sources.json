@@ -1992,8 +1992,7 @@
     "version": "1.32.4",
     "platform": "universal",
     "editors": [
-      "cursor",
-      "vscode"
+      "cursor"
     ],
     "publisher": "vscodevim",
     "name": "vim",

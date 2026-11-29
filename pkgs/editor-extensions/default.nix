@@ -96,7 +96,24 @@ let
     builtins.filter (extension: builtins.elem editor extension.migration.editors) (
       builtins.attrValues extensions
     );
-  vscode = forEditor "vscode";
+  # The source inventory also contains extensions from the migration that we no longer install.
+  vscode = map (key: extensions.${key}) [
+    "enkia.tokyo-night@1.1.2@undefined"
+    "james-yu.latex-workshop@10.18.0@undefined"
+    "ms-python.black-formatter@2026.6.0@undefined"
+    "ms-python.debugpy@2026.6.0@linux-x64"
+    "ms-python.python@2026.4.0@linux-x64"
+    "ms-python.vscode-pylance@2026.3.1@undefined"
+    "ms-python.vscode-python-envs@1.36.0@linux-x64"
+    "ms-toolsai.jupyter@2025.9.1@linux-x64"
+    "ms-toolsai.jupyter-keymap@1.1.2@undefined"
+    "ms-toolsai.jupyter-renderers@1.3.0@undefined"
+    "ms-vscode-remote.remote-ssh@0.128.0@undefined"
+    "ms-vscode-remote.remote-ssh-edit@0.87.0@undefined"
+    "ms-vscode.remote-explorer@0.5.0@undefined"
+    "openai.chatgpt@26.825.51511@linux-x64"
+    "vscodevim.vim@1.32.4@universal"
+  ];
   cursor = forEditor "cursor";
 in
 pkgs.runCommand "locked-editor-extensions"
