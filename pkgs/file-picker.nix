@@ -9,10 +9,7 @@
   sqlite,
   glib,
   fd,
-  fzf,
-  python3,
   poppler-utils,
-  kitty,
   zathura,
   ghostty,
   wl-clipboard,
@@ -58,25 +55,14 @@ symlinkJoin {
   inherit (native) meta;
   passthru.unwrapped = native;
   postBuild = ''
-    makeWrapper ${python3}/bin/python3 "$out/bin/pdf-content-picker" \
-      --add-flags ${../dotfiles/file-picker/.local/share/file-picker}/pdf_content_picker.py \
-      --prefix PATH : ${
-        lib.makeBinPath [
-          fzf
-          poppler-utils
-          kitty.kitten
-          zathura
-          bash
-        ]
-      }
     rm "$out/bin/file-picker-native"
     makeWrapper ${native}/bin/file-picker-native "$out/bin/file-picker-native" \
       --set FILE_PICKER_EXECUTABLE "$out/bin/file-picker-native" \
-      --prefix PATH : "$out/bin" \
       --prefix PATH : ${
         lib.makeBinPath [
           fd
           (lib.getBin glib)
+          poppler-utils
           zathura
           ghostty
           wl-clipboard
@@ -89,5 +75,6 @@ symlinkJoin {
         ]
       }
     makeWrapper "$out/bin/file-picker-native" "$out/bin/file-picker"
+    makeWrapper "$out/bin/file-picker-native" "$out/bin/pdf-content-picker" --add-flags --pdf-contents
   '';
 }
