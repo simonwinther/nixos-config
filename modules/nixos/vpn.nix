@@ -98,63 +98,6 @@
     package = unstable.twingate;
   };
   systemd.services.twingate.wantedBy = lib.mkIf config.services.twingate.enable (lib.mkForce [ ]);
-  systemd.services.twingate-dns-guard = lib.mkIf config.services.twingate.enable {
-    # Twingate routes all DNS (~.) to sdwan0, which breaks name resolution
-    # until sign-in finishes. Resources are reached by IP, so keep DNS local.
-    description = "Keep Twingate from taking over system DNS";
-    wantedBy = [ "twingate.service" ];
-    partOf = [ "twingate.service" ];
-    after = [ "twingate.service" ];
-    path = [
-      pkgs.systemd
-      pkgs.dbus
-    ];
-    script = ''
-      link=sdwan0
-      safety_check_interval=60
-
-      keep_dns_local() {
-        local index state
-        [ -e "/sys/class/net/$link" ] && read -r index <"/sys/class/net/$link/ifindex" || return 0
-        # One D-Bus read replaces `resolvectl status` plus grep; a failed or
-        # unexpected reply falls through to the idempotent reset.
-        # resolved escapes the leading ifindex digit: 9 is link/_39, 12 is link/_312.
-        state=$(busctl get-property org.freedesktop.resolve1 \
-          "/org/freedesktop/resolve1/link/_3$index" org.freedesktop.resolve1.Link \
-          DefaultRoute DNS 2>/dev/null) || state=
-        if [ "$state" != $'b false\na(iay) 0' ]; then
-          resolvectl default-route "$link" false || true
-          resolvectl dns "$link" "" || true
-        fi
-      }
-
-      # Twingate configures DNS through resolved's D-Bus methods, and resolved
-      # emits no change signal for per-link DNS. Watching those calls replaces
-      # a busctl process every 2 s with work only when a link's DNS changes.
-      manager="type='method_call',interface='org.freedesktop.resolve1.Manager'"
-      exec {resolver_calls}< <(exec dbus-monitor --system --profile \
-        "type='method_call',interface='org.freedesktop.resolve1.Link'" \
-        "$manager,member='SetLinkDNS'" \
-        "$manager,member='SetLinkDNSEx'" \
-        "$manager,member='SetLinkDefaultRoute'" \
-        "$manager,member='SetLinkDomains'" \
-        "$manager,member='RevertLink'")
-
-      keep_dns_local
-      while true; do
-        status=0
-        read -r -t "$safety_check_interval" -u "$resolver_calls" _ || status=$?
-        # Status 1 is end of file: the monitor died, so let systemd restart us.
-        [ "$status" -ne 1 ] || exit 1
-        if [ "$status" -eq 0 ]; then
-          # Give resolved time to apply the call and fold a burst into one check.
-          while read -r -t 0.5 -u "$resolver_calls" _; do :; done
-        fi
-        keep_dns_local
-      done
-    '';
-    serviceConfig.Restart = "on-failure";
-  };
   environment.systemPackages = [
     packages.hendrix-vpn
     pkgs.openconnect

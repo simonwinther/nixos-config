@@ -71,7 +71,10 @@
     # Without Wi-Fi, Docker bridges and the Twingate/KU tunnels made tailscaled
     # assume a network and retry every few seconds, writing ~200 lines a minute.
     package = pkgs.tailscale.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [ ./patches/tailscale-ignore-overlay-interfaces.patch ];
+      patches = (old.patches or [ ]) ++ [
+        ./patches/tailscale-ignore-overlay-interfaces.patch
+        ./patches/tailscale-twingate-replies.patch
+      ];
     });
     openFirewall = true;
     extraUpFlags = [ "--accept-dns=false" ];

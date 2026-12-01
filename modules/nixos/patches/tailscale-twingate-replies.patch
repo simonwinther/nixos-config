@@ -1,0 +1,13 @@
+--- a/util/linuxfw/iptables_runner.go
++++ b/util/linuxfw/iptables_runner.go
+@@ -704,6 +704,10 @@ func buildExternalCGNATRules(mode CGNATMode, tunname string) ([][]string, error)
+ 		// There is an exception carved out for ranges used by ChromeOS, for
+ 		// which we fall out of the Tailscale chain.
+ 		return [][]string{
++			// Twingate's DNS proxies and synthetic resource addresses use CGNAT.
++			// Let replies on its tunnel continue through the host firewall.
++			{"-i", "sdwan0", "-s", tsaddr.CGNATRange().String(), "-m", "conntrack",
++				"--ctstate", "ESTABLISHED", "--ctdir", "REPLY", "-j", "RETURN"},
+ 			{"!", "-i", tunname, "-s", tsaddr.ChromeOSVMRange().String(), "-j", "RETURN"},
+ 			{"!", "-i", tunname, "-s", tsaddr.CGNATRange().String(), "-j", "DROP"},
+ 		}, nil

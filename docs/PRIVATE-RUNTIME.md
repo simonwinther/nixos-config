@@ -129,3 +129,24 @@ The NixOS desktop bar reads the existing OpenWeatherMap credential at
 `~/.config/desktop/secrets/weather-key` (0600), copied from the reference machine
 without changing it. The credential is private runtime state and belongs only in
 the encrypted recovery bundle.
+
+## Twingate alongside Tailscale and KU VPN
+
+Twingate installs its DNS proxies and the route-only root domain on `sdwan0`.
+Keep those settings so public names can be forwarded and private names can be
+resolved by Twingate. KU's more specific `~unicph.domain` still selects `kuvpn`.
+
+On lambda, an uncached public lookup on `sdwan0` timed out while Tailscale's
+IPv4 CGNAT drop counter increased. The reply used a Twingate DNS proxy address
+inside `100.64.0.0/10`. The workstation's Tailscale iptables patch lets tracked
+replies on `sdwan0` return to the NixOS input firewall before that drop. The
+same rule covers Twingate's synthetic addresses for private DNS resources.
+Unsolicited traffic still encounters Tailscale's original drop rule. The old
+DNS guard cleared the proxy addresses during client startup and caused a
+separate restart loop. Twingate now owns its link DNS throughout startup.
+
+To check coexistence, query a public name without the resolved cache, confirm
+the answer arrived on `sdwan0`, and open an HTTPS site. Connect to the assigned
+Twingate resource over SSH, resolve the Hendrix gateway on `kuvpn`, and ping
+an online tailnet peer with Tailscale. On an unfamiliar network, arm a local
+rollback timer before reproducing a DNS failure.
