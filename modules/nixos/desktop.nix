@@ -57,7 +57,7 @@ in
         theme = "breeze";
       };
     };
-    security.pam.services.hyprlock = { };
+    security.pam.services.hyprlock.enableGnomeKeyring = true;
     security.pam.services.sddm.enableGnomeKeyring = true;
     services.gnome.gnome-keyring.enable = true;
     programs.dconf.enable = true;
