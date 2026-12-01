@@ -150,3 +150,12 @@ the answer arrived on `sdwan0`, and open an HTTPS site. Connect to the assigned
 Twingate resource over SSH, resolve the Hendrix gateway on `kuvpn`, and ping
 an online tailnet peer with Tailscale. On an unfamiliar network, arm a local
 rollback timer before reproducing a DNS failure.
+
+A Wi-Fi handoff can also leave the proxy using the previous network's DNS
+server. This happened while the laptop stayed awake with its lid closed.
+The `twingate-uplink.path` unit watches networkd's DHCP leases while Twingate
+runs. After a lease change, it checks an uncached public name on the tunnel.
+If that lookup fails twice and succeeds on the physical uplink in between,
+it restarts Twingate to pick up the current upstream. This briefly interrupts
+Twingate connections during recovery. The journal for `twingate-uplink.service`
+records each recovery.

@@ -98,6 +98,39 @@
     package = unstable.twingate;
   };
   systemd.services.twingate.wantedBy = lib.mkIf config.services.twingate.enable (lib.mkForce [ ]);
+  # networkd can publish new DHCP DNS after Twingate has handled the Wi-Fi
+  # carrier event. Its proxy then keeps forwarding to the previous gateway.
+  systemd.paths.twingate-uplink = lib.mkIf config.services.twingate.enable {
+    wantedBy = [ "twingate.service" ];
+    partOf = [ "twingate.service" ];
+    pathConfig.PathChanged = "/run/systemd/netif/leases";
+  };
+  systemd.services.twingate-uplink = lib.mkIf config.services.twingate.enable {
+    description = "Recover stale Twingate DNS after a DHCP handoff";
+    path = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.iproute2
+      pkgs.systemd
+    ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      # Allow networkd to finish applying the lease to resolved.
+      sleep 2
+      [ -d /sys/class/net/sdwan0 ] || exit 0
+      uplink=$(ip -4 route get 1.1.1.1 | awk 'NR == 1 {for (i=1; i<NF; i++) if ($i=="dev") print $(i+1)}')
+      [ -n "$uplink" ] && [ -e "/sys/class/net/$uplink/device" ] || exit 0
+
+      resolves() {
+        timeout 4 resolvectl query --cache=no --type=A --interface="$1" example.com >/dev/null 2>&1
+      }
+      resolves sdwan0 && exit 0
+      resolves "$uplink" || exit 0
+      resolves sdwan0 && exit 0
+      echo "DNS works on $uplink but failed twice on sdwan0 after DHCP changed. Refreshing Twingate."
+      systemctl try-restart --no-block twingate.service
+    '';
+  };
   environment.systemPackages = [
     packages.hendrix-vpn
     pkgs.openconnect
