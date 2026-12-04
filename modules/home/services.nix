@@ -68,6 +68,7 @@ in
 {
   # The portable launcher would bypass the package's PATH and GSettings schemas.
   home.file.".local/bin/desktopctl".source = lib.mkForce "${packages.desktop-tools}/bin/desktopctl";
+  home.file.".local/bin/gamer-mode".source = lib.mkForce "${packages.desktop-tools}/bin/gamer-mode";
   # Menu shortcuts enter the resident Rust process directly.
   home.file.".local/bin/desktop-bar".source = lib.mkForce "${packages.desktop-bar}/bin/desktop-bar";
   xdg.configFile."desktop/paths.json".text = builtins.toJSON {

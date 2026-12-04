@@ -44,7 +44,7 @@ pkgs/default.nix: 25/11/2026
 pkgs/desktop-bar.nix: 17/11/2026
 pkgs/desktop-ring.nix: 17/11/2026
 pkgs/desktop-search.nix: 17/11/2026
-pkgs/desktop-tools.nix: 17/11/2026
+pkgs/desktop-tools.nix: 28/11/2026
 pkgs/desktop-transcode.nix: 28/10/2026
 pkgs/dictate.nix: 17/11/2026
 pkgs/editor-extensions: 29/11/2026

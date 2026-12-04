@@ -74,6 +74,10 @@ stdenvNoCC.mkDerivation {
           dconf
         ]
       }
+    cp ${../dotfiles/bin/.local/bin/gamer-mode} "$out/share/desktop-tools/gamer-mode.py"
+    makeWrapper ${python3}/bin/python3 "$out/bin/gamer-mode" \
+      --add-flags "$out/share/desktop-tools/gamer-mode.py" \
+      --prefix PATH : ${lib.makeBinPath [ systemd ]}
     # The store is read-only, so Python cannot cache bytecode at run time.
     # Hash-checked bytecode stays valid after the store resets timestamps.
     ${python3.interpreter} -m compileall -q --invalidation-mode checked-hash "$out/share/desktop-tools"
