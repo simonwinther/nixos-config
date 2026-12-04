@@ -13,6 +13,7 @@ in
   imports = [
     ./base.nix
     ./desktop.nix
+    ./gaming-mode.nix
     ./network.nix
     ./storage.nix
     ./secrets.nix
