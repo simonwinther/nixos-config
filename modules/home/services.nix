@@ -138,14 +138,16 @@ in
     # windows open in about 0.6 s. Keep it alive explicitly, even when no enabled
     # extension requests background mode. Never restarted by rebuilds, which
     # would close open browser windows.
-    desktop-browser = (service "Background browser" "${config.programs.chromium.finalPackage}/bin/chromium --no-startup-window --keep-alive-for-test") // {
-      Unit = {
-        Description = "Background browser";
-        PartOf = [ "desktop-session.target" ];
-        After = [ "desktop-prepare.service" ];
-        X-RestartIfChanged = false;
+    desktop-browser =
+      (service "Background browser" "${config.programs.chromium.finalPackage}/bin/chromium --no-startup-window --keep-alive-for-test")
+      // {
+        Unit = {
+          Description = "Background browser";
+          PartOf = [ "desktop-session.target" ];
+          After = [ "desktop-prepare.service" ];
+          X-RestartIfChanged = false;
+        };
       };
-    };
     # When another mako owns the notification bus name, each start fails only
     # after desktopctl's startup, so restarts every 2 s never reach the default
     # limit of five starts in 10 s and loop for the whole session. Give up after
