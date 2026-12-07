@@ -15,7 +15,7 @@ hosts/desktop: 24/11/2026
 hosts/lambda: 17/11/2026
 lib: 28/10/2026
 modules/home/appearance.nix: 24/11/2026
-modules/home/applications.nix: 24/11/2026
+modules/home/applications.nix: 07/12/2026
 modules/home/credentials.nix: 24/11/2026
 modules/home/default.nix: unknown
 modules/home/desktop-ring.nix: 22/10/2026
@@ -23,10 +23,10 @@ modules/home/dotfiles.nix: 28/10/2026
 modules/home/editors.nix: unknown
 modules/home/hendrix.nix: 16/11/2026
 modules/home/obs.nix: 17/11/2026
-modules/home/packages.nix: 29/11/2026
+modules/home/packages.nix: 07/12/2026
 modules/home/rebuild.nix: 24/11/2026
 modules/home/roblox-dev.nix: 16/11/2026
-modules/home/services.nix: 28/11/2026
+modules/home/services.nix: 07/12/2026
 modules/nixos/base.nix: 25/11/2026
 modules/nixos/default.nix: 28/11/2026
 modules/nixos/desktop.nix: 01/12/2026

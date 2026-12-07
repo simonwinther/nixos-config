@@ -138,7 +138,7 @@ in
     # windows open in about 0.6 s. Keep it alive explicitly, even when no enabled
     # extension requests background mode. Never restarted by rebuilds, which
     # would close open browser windows.
-    desktop-browser = (service "Background browser" "${pkgs.chromium}/bin/chromium --no-startup-window --keep-alive-for-test") // {
+    desktop-browser = (service "Background browser" "${config.programs.chromium.finalPackage}/bin/chromium --no-startup-window --keep-alive-for-test") // {
       Unit = {
         Description = "Background browser";
         PartOf = [ "desktop-session.target" ];
