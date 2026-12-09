@@ -73,6 +73,7 @@ let
       pygobject3
       pillow
       numpy
+      scipy
       matplotlib
       pip
       poetry-core
