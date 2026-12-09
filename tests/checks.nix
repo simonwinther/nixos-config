@@ -64,6 +64,11 @@
               if programs ? ${item.target} then
                 assert toString file.source == programs.${item.target};
                 item.source
+              else if item.target == ".config/Code/User/settings.json" && host != "desktop-live" then
+                assert toString file.source == toString (
+                  home.lib.file.mkOutOfStoreSymlink "${home.home.homeDirectory}/nixos-config/dotfiles/${item.source}"
+                );
+                item.source
               else if builtins.elem item.target generated then
                 item.source
               else
