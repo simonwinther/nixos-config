@@ -4,6 +4,7 @@
     ./hardware-configuration.nix
   ]
   ++ lib.optional (builtins.pathExists ./local.nix) ./local.nix;
+  users.users.simon.linger = true;
   workstation = {
     laptop = true;
     gpu = "amd";
