@@ -395,6 +395,21 @@ class NativeBarTests(unittest.TestCase):
         self.assertIn("0)", edge)
         self.assertNotEqual(edge, center)
 
+    @unittest.skipUnless(shutil.which("magick"), "Image conversion requires ImageMagick")
+    def test_focused_preview_has_a_separate_bounded_cache_without_padding(self):
+        import bar_catalog
+        cache = self.home / "cache"
+        for geometry, expected in (("2880x960", (1440, 480)), ("900x1800", (360, 720)), ("100x40", (100, 40))):
+            source = self.home / f"{geometry}.png"
+            subprocess.run(["magick", "-size", geometry, "gradient:red-blue", str(source)], check=True)
+            small = bar_catalog.thumbnail(source, cache, fit=True)
+            large = Path(bar_catalog.thumbnail(source, cache, preview=True))
+            self.assertNotEqual(small, str(large))
+            self.assertEqual(struct.unpack(">II", large.read_bytes()[16:24]), expected)
+            self.assertEqual(large.stat().st_mode & 0o777, 0o600)
+            with patch.object(bar_catalog.subprocess, "run", side_effect=AssertionError("Unexpected conversion")):
+                self.assertEqual(bar_catalog.thumbnail(source, cache, preview=True), str(large))
+
     def test_theme_reload_uses_the_single_bar_service(self):
         with patch.object(
             ctl, "run", return_value=subprocess.CompletedProcess([], 0)
