@@ -488,7 +488,7 @@ def main():
             time.sleep(0.4)
             capture("compact-workspace-zero")
             network_x = body_left + core_width - 64
-            cases = [("volume-gap", network_x - 1, 190),
+            cases = [("volume-gap", network_x - 1, 222),
                      ("network-left", network_x, 200)]
             if any(path.read_text().strip() == "Battery" for path in Path("/sys/class/power_supply").glob("*/type")):
                 cases += [("network-right-gap", network_x + 25, 200),
@@ -846,7 +846,8 @@ def main():
                 event["time"] > 0 for event in events if event["action"] == "Event"
             )
             time.sleep(0.4)
-        move(screen_width / 2, 33)
+        # Clean always has ten 30-pixel slots. The center is the 5/6 boundary.
+        move(screen_width / 2 - 15, 33)
         (root / "pointer-position.json").write_text(control("-j", "cursorpos"))
         click()
         (root / "monitors-click.json").write_text(control("-j", "monitors"))
@@ -861,7 +862,7 @@ def main():
         if args.hyprspace:
             assert '"workspace":"5"' in (root / "namespace.log").read_text()
             # The last label is 0, but its destination remains workspace 10.
-            move(screen_width / 2 + 30, 33)
+            move(screen_width / 2 + 135, 33)
             click()
             wait_for(
                 lambda: (
@@ -871,7 +872,7 @@ def main():
             )
             time.sleep(0.4)
             capture("workspace-zero")
-            move(screen_width / 2, 33)
+            move(screen_width / 2 - 15, 33)
             click()
             wait_for(
                 lambda: (
@@ -937,7 +938,7 @@ def main():
         (root / "media-state.json").write_text(json.dumps({"available": False}))
         time.sleep(0.3)
         for name, x, height in (("controls", core_left + 128, 312),
-                                ("volume", core_left + 181, 190),
+                                ("volume", core_left + 181, 222),
                                 ("network", core_left + 204, 200)):
             move(screen_width / 2, screen_height / 2)
             wait_for(no_backdrop)
@@ -1047,7 +1048,7 @@ def main():
         assert control("-j", "layers") == before, "Music disappearing recreated the notch surface"
         move(screen_width / 2 + 193, 28)  # Clipboard tab in Controls.
         click()
-        wait_for(lambda: settled_height(464))
+        wait_for(lambda: settled_height(round(screen_height * 0.6) + 16))
         assert control("-j", "layers") == before, "Overview navigation recreated the notch surface"
         panel("close")
         move(screen_width / 2 + 500, screen_height / 2)
@@ -1360,11 +1361,11 @@ def main():
         panel("clipboard")
         clipboard_log = root / "clipboard-requests.jsonl"
         wait_for(lambda: clipboard_log.exists() and clipboard_log.read_text().strip())
-        wait_for(lambda: settled_height(464))
+        wait_for(lambda: settled_height(round(screen_height * 0.6) + 16))
         time.sleep(0.5)
         capture("clipboard")
-        for grid_focus in (False, True):
-            if not grid_focus:
+        for history_focus in (False, True):
+            if not history_focus:
                 send("key 53 1")  # Enter search explicitly.
                 send("key 53 0")
             send("key 15 1")  # Plain Tab always advances to the Controls panel.
@@ -1374,7 +1375,7 @@ def main():
             send("key 15 1")
             send("key 15 0")
             send("key 42 0")
-            wait_for(lambda: settled_height(464))
+            wait_for(lambda: settled_height(round(screen_height * 0.6) + 16))
         # Only synthetic content enters the private compositor's clipboard.
         send("key 57 1")  # select first text
         send("key 57 0")

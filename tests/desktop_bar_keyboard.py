@@ -71,38 +71,59 @@ def exercise(context):
     dashboard()
     context.wait_for(context.no_backdrop)
 
+    clipboard_height = round(context.height * 0.6) + 16
     chord([56], 47)  # Alt+V follows the shipped binding into the current bar.
-    context.wait_for(lambda: context.settled_height(464))
+    context.wait_for(lambda: context.settled_height(clipboard_height))
     time.sleep(0.2)
-    border = lambda: context.pixel("WAYLAND-1", context.width // 2 - 360, 125)
-    grid = border()
-    for down, up in [(38, 35), (36, 37)]:  # Ctrl+L/H across cards, Ctrl+J/K across rows.
+    border = lambda: context.pixel("WAYLAND-1", round(context.width * 0.2) + 26, 125)
+    history = border()
+    for down, up in [(38, 35), (36, 37)]:  # Ctrl+L/H and Ctrl+J/K move one entry.
         chord([29], down)
-        context.wait_for(lambda: border() != grid)
+        context.wait_for(lambda: border() != history)
         chord([29], up)
-        context.wait_for(lambda: border() == grid)
+        context.wait_for(lambda: border() == history)
     tap(25)  # p previews immediately, without Escape.
-    context.wait_for(lambda: border() != grid)
+    context.wait_for(lambda: border() != history)
     context.capture("clipboard-immediate-preview")
     help_page()
     context.wait_for(lambda: context.settled_height(252))
     context.capture("clipboard-preview-help")
     tap(1)
-    context.wait_for(lambda: context.settled_height(464))
-    assert border() != grid, "Help lost the preview"
+    context.wait_for(lambda: context.settled_height(clipboard_height))
+    assert border() != history, "Help lost the preview"
     tap(1)
-    context.wait_for(lambda: border() == grid)
+    context.wait_for(lambda: border() == history)
     help_page()
     context.wait_for(lambda: context.settled_height(304))
     context.capture("clipboard-help")
     tap(1)
-    context.wait_for(lambda: context.settled_height(464))
-    tap(53)  # / enters clipboard search; Ctrl+L now moves right.
+    context.wait_for(lambda: context.settled_height(clipboard_height))
+    # The long fourth clip has a scrollbar. Scrolling its preview keeps the
+    # list focus, and clicking near the bottom of the preview never pastes.
+    left = round(context.width * 0.2)
+    right = context.width - left
+    context.move(left + 56, 355)
+    fourth = lambda: context.pixel("WAYLAND-1", left + 26, 355)
+    context.wait_for(lambda: fourth() == history)
+    context.move(right - 75, 470)
+    thumb = lambda: context.pixel("WAYLAND-1", right - 27, 154)
+    start = thumb()
+    context.send("axis 0 15 1 0")
+    context.wait_for(lambda: thumb() != start)
+    assert fourth() == history, "Preview scrolling moved the history focus"
+    context.capture("clipboard-scrolled")
+    context.send("272 1")
+    context.send("272 0")
+    tap(104)  # Page Up
+    context.wait_for(lambda: thumb() == start)
+    assert not context.no_backdrop(), "Clicking the preview closed the clipboard"
+    context.move(context.width - 100, context.height - 100)
+    tap(53)  # / enters clipboard search; Ctrl+L moves to the next item.
     tap(25)  # p remains literal text while editing a search.
     help_page()
     context.wait_for(lambda: context.settled_height(304))
     tap(1)
-    context.wait_for(lambda: context.settled_height(464))
+    context.wait_for(lambda: context.settled_height(clipboard_height))
     tap(1)
     assert not context.no_backdrop(), "Help lost search focus"
     tap(1)

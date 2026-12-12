@@ -82,7 +82,7 @@ The application catalog, browser and terminal launchers, and custom focus-or-lau
 
 Super+K opens searchable keybindings and Super+N opens current and historical Mako notifications inside the notch. Enter invokes an active notification; expired notifications open their text. Delete dismisses an active notification. Super+Ctrl+A opens native audio controls with playback, recording, outputs, inputs and profiles. Sliders and Left/Right adjust levels, Enter toggles mute, and Ctrl+Enter chooses a default output or input. Super+Ctrl+B opens Bluetooth devices, radio and discovery controls. Super+Ctrl+W opens Wi-Fi networks, radio and scanning. Authentication and pairing requests use the same surface; passwords remain in memory. Device data refreshes only while its panel is visible, and actions run off the rendering thread.
 
-Static desktop menus, installed fonts, configuration choices, hardware, power profiles and reminder entry open within both styles. Reminder entry accepts minutes followed by the message. Actions that open an application, editor or file chooser retain their application flow. Clean uses the same native menus, including its clipboard grid and device controls.
+Static desktop menus, installed fonts, configuration choices, hardware, power profiles and reminder entry open within both styles. Reminder entry accepts minutes followed by the message. Actions that open an application, editor or file chooser retain their application flow. Clean uses the same native menus, including its clipboard history and device controls.
 
 Super+Ctrl+Alt+Space opens the bar style chooser in either style. Super+Alt+Space retains the main menu and its Style submenu inside Motion. Extra named actions can be declared in `~/.config/desktop/bar-actions.json` using desktopctl argument lists. Native panels can also be opened through `desktopctl bar panel NAME`. The unused Super+Alt+Period snippet shortcut and its wrapper have been removed.
 
@@ -120,20 +120,28 @@ The Spotify focus-or-launch shortcut accepts its original one-argument form and 
 
 ## Clipboard
 
-**Alt+V**, **Trigger → Clipboard**, and the Clipboard tab open the native
-four-column history grid in both styles. Motion expands the notch; Clean opens
-at the screen center. The grid starts focused, so p previews immediately. `/`,
-`i`, or clicking search enters text input; Escape returns to the grid. Plain
-h/j/k/l and p remain searchable while editing.
+**Alt+V**, **Trigger → Clipboard**, and the Clipboard tab open history inside
+the current bar. Motion expands from the top-center notch. Clean opens in the
+center of the focused screen. The panel targets 60% of the screen width and
+height and keeps the selected desktop font and colors.
+
+Hover over a row or use the arrow keys to see its text or image on the right.
+Scroll over history to move between entries. Scroll over the preview to read
+long text without moving the selection. Click a row to mark it for paste.
+Numbers show paste order, and clicking a marked row removes it from the batch.
+The expand button gives the preview the full panel width. Escape returns to
+the list.
 
 | Key | Action |
 | --- | --- |
-| h/j/k/l or Ctrl+H/J/K/L | Left, down a row, up a row, right |
+| h / k or Ctrl+H / Ctrl+K | Previous entry |
+| j / l or Ctrl+J / Ctrl+L | Next entry |
+| Page Up / Page Down | Scroll the text preview |
 | Ctrl+D / Ctrl+U | Half a page down / up |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous clipboard category |
 | Tab / Shift+Tab | Next / previous menu page |
 | Space | Select items in order |
-| p / Ctrl+Space | Toggle full text or image preview |
+| p / Ctrl+Space | Expand or restore the preview |
 | Enter | Paste selected items into the original window |
 | Ctrl+Enter | Copy selection |
 | Ctrl+Shift+Enter | Copy selected images as file links |
@@ -143,8 +151,9 @@ h/j/k/l and p remain searchable while editing.
 | Ctrl+I / Ctrl+T | Filter images / text |
 | ? | Show this page's bindings |
 
-Control navigation also works from search and returns focus to the grid.
-Ctrl+L moves right in the clipboard grid; `/` and `i` enter search.
+The list starts focused. Press `/` or `i` or click the search field to type.
+Plain h/j/k/l and p remain searchable while editing. Escape returns to the list
+with the filter intact. Ctrl+H/J/K/L navigates from search and focuses the list.
 
 The bar and standalone GTK picker share the Rust history and guarded paste
 backend. The standalone picker remains available for direct use, with its own
@@ -153,9 +162,10 @@ backend. The standalone picker remains available for direct use, with its own
 
 The native desktop-search service collects history directly from Wayland. Full
 payloads stay in private files, bounded previews keep catalog memory predictable,
-and thumbnails preserve the entire image. Decoded previews are released on
-close. The default history limit is 100 entries, with pinned items protected
-from eviction. OCR stays off and password-manager hints are ignored.
+and thumbnails preserve the entire image. The focused image has a separate
+preview of up to 1440 × 720 pixels. Decoded previews are released on close.
+The default history limit is 100 entries, with pinned items protected from
+eviction. OCR stays off and password-manager hints are ignored.
 
 Batch paste waits for copying to succeed and the picker to release focus. It
 checks the original destination before each item, uses Ctrl+Shift+V for terminals

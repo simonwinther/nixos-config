@@ -8,11 +8,11 @@
 .gitmodules: 24/10/2026
 AGENTS.md: 24/11/2026
 README.md: 24/11/2026
-docs: 01/12/2026
+docs: 12/12/2026
 flake.lock: 25/11/2026
 flake.nix: 25/11/2026
 hosts/desktop: 24/11/2026
-hosts/lambda: 17/11/2026
+hosts/lambda: 10/12/2026
 lib: 28/10/2026
 modules/home/appearance.nix: 24/11/2026
 modules/home/applications.nix: 07/12/2026
@@ -23,7 +23,7 @@ modules/home/dotfiles.nix: 09/12/2026
 modules/home/editors.nix: unknown
 modules/home/hendrix.nix: 16/11/2026
 modules/home/obs.nix: 17/11/2026
-modules/home/packages.nix: 09/12/2026
+modules/home/packages.nix: 12/12/2026
 modules/home/rebuild.nix: 24/11/2026
 modules/home/roblox-dev.nix: 16/11/2026
 modules/home/services.nix: 07/12/2026
@@ -79,4 +79,4 @@ scripts/render-user-units.py: 17/11/2026
 scripts/stow-portable: 28/10/2026
 scripts/verify-target.py: 18/10/2026
 secrets: 22/10/2026
-tests: 09/12/2026
+tests: 12/12/2026

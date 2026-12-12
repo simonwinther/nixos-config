@@ -14,6 +14,18 @@ let
     system = pkgs.stdenv.hostPlatform.system;
     config.allowUnfree = true;
   };
+  # Keep the app and its bundled Codex runtime together while Nixpkgs catches up.
+  chatgpt = (agentPackages.chatgpt.override { codex = null; }).overrideAttrs (old: {
+    passthru = old.passthru // {
+      source = rec {
+        version = "26.1209.32027";
+        src = {
+          url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_${version}_amd64.deb";
+          hash = "sha256-g11ucJ+moXHLZvdMSyBMCAUFOdydc5Y/MM2eHLT3U2E=";
+        };
+      };
+    };
+  });
   # The reference explicitly installed tesseract-data-eng; osd adds orientation
   # detection. The default package bundles all 129 tessdata models (about 1 GB);
   # desktop OCR requests English.
@@ -47,7 +59,7 @@ let
         if row.arch == "chromium" then
           config.programs.chromium.finalPackage
         else if row.arch == "chatgpt-bin" then
-          agentPackages.chatgpt
+          chatgpt
         else if row.arch == "visual-studio-code-bin" then
           vscode
         else if row.arch == "gcc-fortran" then

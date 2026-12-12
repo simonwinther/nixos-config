@@ -46,7 +46,7 @@ def exercise(context):
 
     # This goes through the actual bar, shared payload reader and Wayland copy.
     context.panel("clipboard")
-    context.wait_for(lambda: context.settled_height(464))
+    context.wait_for(lambda: context.settled_height(round(context.height * 0.6) + 16))
     context.send("key 29 1")
     context.send("key 15 1")  # All -> Images
     context.send("key 15 0")

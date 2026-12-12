@@ -118,6 +118,7 @@ ITEMS = [
      "preview_type": "text", "state": [], "actions": ["pin", "remove"]}
     for index in range(12)
 ]
+ITEMS[3]["preview"] += "".join(f"\n    Line {i}" for i in range(60))
 ITEMS[1].update(text="Fixture image", preview=str(ROOT / "wallpaper-0.png"), preview_type="file", subtext="PNG · fixture")
 
 
