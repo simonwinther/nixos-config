@@ -14,10 +14,11 @@ flake.nix: 25/11/2026
 hosts/desktop: 24/11/2026
 hosts/lambda: 10/12/2026
 lib: 28/10/2026
+modules/home/agent-preferences: 12/12/2026
 modules/home/appearance.nix: 24/11/2026
 modules/home/applications.nix: 24/11/2026
 modules/home/credentials.nix: 24/11/2026
-modules/home/default.nix: unknown
+modules/home/default.nix: 12/12/2026
 modules/home/desktop-ring.nix: 22/10/2026
 modules/home/dotfiles.nix: 28/10/2026
 modules/home/editors.nix: unknown
