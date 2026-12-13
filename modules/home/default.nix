@@ -85,5 +85,8 @@
     home.activation.desktopSeedPreferences = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       run ${packages.desktop-tools}/bin/desktopctl seed-preferences
     '';
+    home.activation.agentPreferences = lib.hm.dag.entryAfter [ "desktopSeedPreferences" ] ''
+      run ${pkgs.python3}/bin/python3 ${./agent-preferences}/install.py
+    '';
   };
 }

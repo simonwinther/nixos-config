@@ -3,6 +3,10 @@
 
   inputs = {
     self.submodules = true;
+    build-times = {
+      url = "github:simonwinther/build-times";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     ferry = {
       url = "git+ssh://git@github.com/simonwinther/ferry?ref=main&rev=4fed1881a4d82d78655c6d5fcca26bb3744af777";
       flake = false;

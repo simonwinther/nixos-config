@@ -368,8 +368,21 @@ else:
             "2026-11-04T10:01:30Z,activate,20,0,nh\n"
         )
         result = self.run_helper("times")
-        self.assertIn("1 successful builds", result.stdout)
+        self.assertIn("1 successful build,", result.stdout)
         self.assertIn("1m 30s", result.stdout)
+
+    def test_times_passes_options_to_build_times(self):
+        log = self.state / "nixos-rebuild/times.csv"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(
+            "2026-11-02T16:29:46Z,build,622,0\n"
+            "2026-11-04T10:00:00Z,build,90,0,nh\n"
+        )
+        result = self.run_helper("times", "--tool", "nh")
+        self.assertIn("1 successful build (nh)", result.stdout)
+        self.assertNotIn("10m 22s", result.stdout)
+        self.assertEqual(self.run_helper("times", "--bogus", ok=False).returncode, 2)
+        self.run_helper("build", "--tool", "nh", ok=False)
 
     def test_times_without_successful_builds_explains_where_data_lives(self):
         result = self.run_helper("times", ok=False)

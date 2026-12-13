@@ -105,6 +105,7 @@
           coreutils
           util-linux
           shellcheck
+          packages.build-times
         ];
         REBUILD_SCRIPT = ../scripts/nixos-rebuild-desktop.sh;
         NH_SCRIPT = ../scripts/nh-timed.sh;

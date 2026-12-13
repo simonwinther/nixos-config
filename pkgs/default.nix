@@ -57,6 +57,7 @@ in
   project-picker-tui = projectPicker;
   desktop-ring = pkgs.callPackage ./desktop-ring.nix { rustPlatform = unstable.rustPlatform; };
   uipro = pkgs.callPackage ./uipro { };
+  build-times = (inputs.build-times.overlays.default pkgs pkgs).build-times;
   ferry = pkgs.callPackage ./ferry.nix { source = inputs.ferry; };
   background-grid = pkgs.callPackage ./background-grid.nix { hyprland = compositor; };
   dictate = pkgs.callPackage ./dictate.nix {

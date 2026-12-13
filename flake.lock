@@ -33,6 +33,26 @@
         "type": "github"
       }
     },
+    "build-times": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797200663,
+        "narHash": "sha256-QX3CMi+lpfUwWe9psk3+OMU7nEuXy3TnZc6Qw6y66cw=",
+        "owner": "simonwinther",
+        "repo": "build-times",
+        "rev": "b4a08c7d715015bbc2fd89548c2f3b87897c82bf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "simonwinther",
+        "repo": "build-times",
+        "type": "github"
+      }
+    },
     "chatgpt-nixpkgs": {
       "locked": {
         "lastModified": 1794890597,
@@ -537,6 +557,7 @@
     },
     "root": {
       "inputs": {
+        "build-times": "build-times",
         "chatgpt-nixpkgs": "chatgpt-nixpkgs",
         "disko": "disko",
         "ferry": "ferry",

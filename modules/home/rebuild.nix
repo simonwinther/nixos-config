@@ -3,6 +3,7 @@
   osConfig,
   lib,
   pkgs,
+  packages,
   host,
   profile,
   ...
@@ -19,10 +20,7 @@ let
       pkgs.git
       pkgs.coreutils
       pkgs.util-linux
-      pkgs.gnugrep
-      pkgs.gawk
-      (pkgs.callPackage ../../pkgs/build-times { })
-      pkgs.ncurses
+      packages.build-times
     ];
     text = ''
       repo=${lib.escapeShellArg cfg.repository}
