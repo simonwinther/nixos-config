@@ -67,6 +67,7 @@ in
   config = {
     home.packages = [
       rebuild
+      packages.build-times
     ]
     ++ lib.optional (action == "switch") (
       pkgs.writeShellScriptBin "rebuild" ''
