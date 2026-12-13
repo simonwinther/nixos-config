@@ -19,10 +19,7 @@ let
       pkgs.git
       pkgs.coreutils
       pkgs.util-linux
-      pkgs.gnugrep
-      pkgs.gawk
       (pkgs.callPackage ../../pkgs/build-times { })
-      pkgs.ncurses
     ];
     text = ''
       repo=${lib.escapeShellArg cfg.repository}
