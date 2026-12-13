@@ -36,6 +36,7 @@ let
       sqlite
     ];
     nativeCheckInputs = [
+      (lib.getBin glib)
       fd
       bash
       coreutils
