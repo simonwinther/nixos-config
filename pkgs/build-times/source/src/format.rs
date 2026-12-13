@@ -1,7 +1,7 @@
 //! Text forms of durations, changes, bars and times.
 
 use crate::history::Timestamp;
-use chrono::{DateTime, Local, TimeZone, Utc};
+use chrono::{DateTime, Local, NaiveDate, TimeZone, Utc};
 
 /// Whole seconds, minutes and seconds, or hours and minutes. Fractions are
 /// truncated, so a median of 333.5 s reads 5m 33s.
@@ -78,12 +78,25 @@ pub fn axis_duration(seconds: f64) -> String {
     }
 }
 
-/// A size such as `512 B`, `14 KiB` or `3.2 MiB`.
+/// At most four characters: `45s`, `6m13`, `31m`, `1h03`, `12h`.
+pub fn compact(seconds: f64) -> String {
+    let s = seconds.round().max(0.0) as u64;
+    match s {
+        0..60 => format!("{s}s"),
+        60..600 => format!("{}m{:02}", s / 60, s % 60),
+        600..3600 => format!("{}m", (s + 30) / 60),
+        3600..36_000 => format!("{}h{:02}", s / 3600, s % 3600 / 60),
+        _ => format!("{}h", (s + 1800) / 3600),
+    }
+}
+
+/// A size such as `512 B`, `14 KiB`, `3.2 MiB` or `7.2 GiB`.
 pub fn bytes(n: u64) -> String {
     match n {
         0..1024 => format!("{n} B"),
         1024..1_048_576 => format!("{} KiB", n / 1024),
-        _ => format!("{:.1} MiB", n as f64 / 1_048_576.0),
+        1_048_576..1_073_741_824 => format!("{:.1} MiB", n as f64 / 1_048_576.0),
+        _ => format!("{:.1} GiB", n as f64 / 1_073_741_824.0),
     }
 }
 
@@ -147,6 +160,106 @@ pub fn time(started: Timestamp, pattern: &str) -> String {
     local(started).format(pattern).to_string()
 }
 
+/// A strftime pattern parsed once, for formatting many rows.
+pub struct Pattern(Vec<chrono::format::Item<'static>>);
+
+impl Pattern {
+    pub fn new(pattern: &'static str) -> Self {
+        Self(chrono::format::StrftimeItems::new(pattern).collect())
+    }
+
+    pub fn local(&self, at: Timestamp) -> impl std::fmt::Display + '_ {
+        local(at).format_with_items(self.0.iter())
+    }
+
+    pub fn utc(&self, at: Timestamp) -> impl std::fmt::Display + '_ {
+        Utc.timestamp_opt(at, 0)
+            .single()
+            .unwrap_or_default()
+            .format_with_items(self.0.iter())
+    }
+}
+
+/// The instant a local date begins; a midnight skipped by a DST change
+/// resolves to the earliest valid time after it.
+pub fn local_midnight(date: NaiveDate) -> Timestamp {
+    let midnight = date.and_hms_opt(0, 0, 0).unwrap_or_default();
+    (0..4)
+        .find_map(|hour| {
+            Local
+                .from_local_datetime(&(midnight + chrono::Duration::hours(hour)))
+                .earliest()
+        })
+        .map_or_else(|| midnight.and_utc().timestamp(), |t| t.timestamp())
+}
+
+/// How long ago `then` was: `just now`, `5m ago`, `3h ago`, `2d ago`, `7w ago`.
+pub fn ago(then: Timestamp, now: Timestamp) -> String {
+    let seconds = now - then;
+    match seconds {
+        ..60 => "just now".into(),
+        60..3600 => format!("{}m ago", seconds / 60),
+        3600..86_400 => format!("{}h ago", seconds / 3600),
+        86_400..1_209_600 => format!("{}d ago", seconds / 86_400),
+        _ => format!("{}w ago", seconds / 604_800),
+    }
+}
+
+/// Reads `90`, `45s`, `5m`, `2m30s`, `5m30`, `1h`, `1h30` and `1h30m` as seconds.
+pub fn parse_duration(text: &str) -> Option<u64> {
+    let mut total: u64 = 0;
+    let mut number: Option<u64> = None;
+    // The unit a bare trailing number takes: seconds, or the next smaller one.
+    let mut implied = 1;
+    for c in text.chars() {
+        if let Some(digit) = c.to_digit(10) {
+            number = Some(
+                number
+                    .unwrap_or(0)
+                    .checked_mul(10)?
+                    .checked_add(u64::from(digit))?,
+            );
+            continue;
+        }
+        let unit = match c {
+            'h' => 3600,
+            'm' => 60,
+            's' => 1,
+            _ => return None,
+        };
+        total = total.checked_add(number.take()?.checked_mul(unit)?)?;
+        implied = (unit / 60).max(1);
+    }
+    match number {
+        Some(n) => total.checked_add(n.checked_mul(implied)?),
+        None if text.is_empty() => None,
+        None => Some(total),
+    }
+}
+
+/// A p-value as people read them: `p < 0.001`, `p = 0.03`, `p = 0.41`.
+pub fn p_value(p: f64) -> String {
+    if !p.is_finite() {
+        "—".into()
+    } else if p < 0.001 {
+        "p < 0.001".into()
+    } else if p < 0.01 {
+        format!("p = {p:.3}")
+    } else {
+        format!("p = {p:.2}")
+    }
+}
+
+/// `1 rebuild`, `3 rebuilds`.
+pub fn count(n: usize, noun: &str) -> String {
+    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+}
+
+/// The first characters of a hash, enough to recognise it.
+pub fn short_hash(hash: &str) -> &str {
+    &hash[..hash.len().min(10)]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,10 +306,72 @@ mod tests {
     }
 
     #[test]
+    fn compact_durations_fit_four_columns() {
+        for (seconds, text) in [
+            (45.0, "45s"),
+            (373.0, "6m13"),
+            (1890.0, "32m"),
+            (3780.0, "1h03"),
+            (43_000.0, "12h"),
+        ] {
+            assert_eq!(compact(seconds), text);
+            assert!(compact(seconds).chars().count() <= 4);
+        }
+    }
+
+    #[test]
+    fn parsed_patterns_match_one_off_formatting() {
+        let pattern = Pattern::new("%a %d %b  %H:%M");
+        assert_eq!(
+            pattern.local(1_700_000_000).to_string(),
+            time(1_700_000_000, "%a %d %b  %H:%M")
+        );
+        assert_eq!(
+            Pattern::new("%Y-%m-%dT%H:%M:%SZ").utc(0).to_string(),
+            "1970-01-01T00:00:00Z"
+        );
+    }
+
+    #[test]
     fn sizes() {
         assert_eq!(bytes(512), "512 B");
         assert_eq!(bytes(14 * 1024 + 3), "14 KiB");
         assert_eq!(bytes(3_355_443), "3.2 MiB");
+        assert_eq!(bytes(7_730_941_133), "7.2 GiB");
+    }
+
+    #[test]
+    fn parses_durations_people_type() {
+        for (text, seconds) in [
+            ("90", 90),
+            ("45s", 45),
+            ("5m", 300),
+            ("2m30s", 150),
+            ("5m30", 330),
+            ("1h", 3600),
+            ("1h30", 5400),
+            ("1h30m", 5400),
+        ] {
+            assert_eq!(parse_duration(text), Some(seconds), "{text}");
+        }
+        for text in ["", "m", "5x", "1.5h", "99999999999999999999"] {
+            assert_eq!(parse_duration(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn relative_times_counts_and_p_values() {
+        assert_eq!(ago(100, 130), "just now");
+        assert_eq!(ago(0, 7200), "2h ago");
+        assert_eq!(ago(0, 3 * 86_400), "3d ago");
+        assert_eq!(ago(0, 30 * 86_400), "4w ago");
+        assert_eq!(count(1, "rebuild"), "1 rebuild");
+        assert_eq!(count(2, "rebuild"), "2 rebuilds");
+        assert_eq!(p_value(0.0004), "p < 0.001");
+        assert_eq!(p_value(0.0042), "p = 0.004");
+        assert_eq!(p_value(0.412), "p = 0.41");
+        assert_eq!(short_hash("4ce555e50409fa41"), "4ce555e504");
+        assert_eq!(short_hash("abc"), "abc");
     }
 
     #[test]

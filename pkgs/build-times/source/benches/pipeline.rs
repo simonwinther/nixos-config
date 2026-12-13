@@ -1,12 +1,14 @@
 //! End-to-end timings without a benchmarking dependency.
 //!
-//! `cargo bench` measures each stage over a large synthetic history;
+//! `cargo bench` measures each stage over growing synthetic histories;
 //! `cargo test --benches` runs every stage once on a small one as a smoke test.
 
 use build_times::{
-    analysis::{Analysis, Filter, Metric},
-    app::{Action, App},
+    analysis::{Analysis, Filter, Metric, Query, Smoother},
+    app::{Action, App, Tab},
+    compare::{self, Versus},
     history::History,
+    logs::{Facts, LogFacts},
     report, ui,
 };
 use ratatui::{Terminal, backend::TestBackend};
@@ -46,6 +48,24 @@ fn synthetic(rebuilds: usize) -> String {
     text
 }
 
+/// A build log like the ones `nixos-rebuild-desktop` writes.
+fn synthetic_log(derivations: usize) -> String {
+    let mut text = String::from(
+        "NixOS lambda: build. Log: /state/x.log\nRepository: /home/user/nixos-config\n\
+         Revision: 4ce555e50409fa41e29b4ce3033b92eddaf46878\n\
+         Lock SHA256: 55d88a8ab45486e09c423fcbdb08b08e78848008604a85fe80a3a2f141b2dda6  flake.lock\n",
+    );
+    text += &format!("these {derivations} derivations will be built:\n");
+    for i in 0..derivations {
+        text += &format!("  /nix/store/{i:032}-package-{i}.drv\n");
+    }
+    for i in 0..derivations {
+        text += &format!("building '/nix/store/{i:032}-package-{i}.drv'...\n");
+    }
+    text += "Built system: /nix/store/pwyy7ycirsyv8lish42x24wa576rqinq-nixos-system-lambda-26.05.20261115.b349185\n";
+    text
+}
+
 fn measure(name: &str, iterations: u32, mut run: impl FnMut()) {
     run();
     let start = Instant::now();
@@ -53,7 +73,7 @@ fn measure(name: &str, iterations: u32, mut run: impl FnMut()) {
         run();
     }
     let each = start.elapsed() / iterations;
-    println!("{name:<44} {:>12}", format_duration(each));
+    println!("{name:<46} {:>12}", format_duration(each));
 }
 
 fn format_duration(d: Duration) -> String {
@@ -81,6 +101,11 @@ fn main() {
     };
     let dir = std::env::temp_dir().join(format!("build-times-bench-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
+    let log = synthetic_log(700);
+    println!("── one 700-derivation log ({} KiB)", log.len() / 1024);
+    measure("read log facts", if full { 200 } else { 1 }, || {
+        black_box(LogFacts::parse(black_box(&log)));
+    });
     for &size in sizes {
         let text = synthetic(size);
         let n = iterations(size);
@@ -90,21 +115,60 @@ fn main() {
         });
         let history = History::parse(&text);
         let now = history.rebuilds.last().unwrap().started;
-        measure("analyse (filter, stats, outliers, trend)", n, || {
-            black_box(Analysis::new(
-                &history,
-                &Filter::default(),
-                Metric::Build,
-                5,
-                now,
-            ));
+        let facts = Facts::default();
+        let analyse =
+            |filter: &Filter| Analysis::new(&history, filter, &facts, Smoother::Median(5), now);
+        measure("analyse (filter, percentiles, tools)", n, || {
+            black_box(analyse(&Filter::default()));
         });
-        measure("report", n, || {
-            let style = report::Style {
-                color: false,
-                width: 100,
-            };
-            black_box(report::render(&history, &Filter::default(), &style, now));
+        measure("metric view (outliers, trend, levels, buckets)", n, || {
+            let analysis = analyse(&Filter::default());
+            black_box(analysis.view(&history, Metric::Build));
+        });
+        let analysis = analyse(&Filter::default());
+        analysis.view(&history, Metric::Build);
+        measure("cached metric view", n, || {
+            black_box(analysis.view(&history, Metric::Build));
+        });
+        measure("rolling median(5)", n, || {
+            let mut analysis = analyse(&Filter::default());
+            analysis.set_smoother(Smoother::Median(5));
+            black_box(analysis.smoothed(&history, Metric::Build));
+        });
+        let query = Filter {
+            query: Query::parse("nh >5m"),
+            ..Filter::default()
+        };
+        measure("analyse with a text and duration filter", n, || {
+            black_box(analyse(&query));
+        });
+        measure("compare before / after", n, || {
+            black_box(compare::compare(&history, &analysis, Versus::Split, None, now).ok());
+        });
+        let scope = report::Scope {
+            history: &history,
+            filter: &Filter::default(),
+            facts: &facts,
+            metric: Metric::Build,
+            last: None,
+            now,
+        };
+        let style = report::Style {
+            color: false,
+            width: 100,
+        };
+        measure("text report", n, || {
+            black_box(report::render(&scope, &style));
+        });
+        let last = report::Scope {
+            last: Some(20),
+            ..scope
+        };
+        measure("text report, last 20", n, || {
+            black_box(report::render(&last, &style));
+        });
+        measure("json report", n, || {
+            black_box(report::render_json(&scope, "times.csv"));
         });
         let path = dir.join(format!("times-{size}.csv"));
         std::fs::write(&path, &text).unwrap();
@@ -112,30 +176,35 @@ fn main() {
             black_box(App::load(path.clone(), Filter::default()).unwrap());
         });
         let mut app = App::load(path.clone(), Filter::default()).unwrap();
+        app.wait_for_logs();
         app.apply(Action::ToggleFailed);
         let mut terminal = Terminal::new(TestBackend::new(200, 60)).unwrap();
         for (name, tab) in [
-            (
-                "draw timeline 200×60",
-                Action::ShowTab(build_times::app::Tab::Timeline),
-            ),
-            (
-                "draw statistics 200×60",
-                Action::ShowTab(build_times::app::Tab::Statistics),
-            ),
+            ("draw timeline 200×60", Tab::Timeline),
+            ("draw statistics 200×60", Tab::Statistics),
+            ("draw compare 200×60", Tab::Compare),
         ] {
-            app.apply(tab);
+            app.apply(Action::ShowTab(tab));
             measure(name, n, || {
-                terminal.draw(|frame| ui::draw(frame, &mut app)).unwrap();
+                terminal.draw(|frame| ui::render(frame, &mut app)).unwrap();
             });
         }
-        app.apply(Action::ShowTab(build_times::app::Tab::Timeline));
+        app.apply(Action::ShowTab(Tab::Timeline));
         measure("draw after moving selection", n, || {
             app.apply(Action::Up(1));
-            terminal.draw(|frame| ui::draw(frame, &mut app)).unwrap();
+            terminal.draw(|frame| ui::render(frame, &mut app)).unwrap();
         });
-        measure("change metric (recompute)", n, || {
+        app.apply(Action::ZoomIn);
+        app.apply(Action::ZoomIn);
+        measure("draw zoomed with overview", n, || {
+            app.apply(Action::Up(1));
+            terminal.draw(|frame| ui::render(frame, &mut app)).unwrap();
+        });
+        measure("change metric (cached views)", n, || {
             app.apply(Action::CycleMetric);
+        });
+        measure("change period (new analysis)", n, || {
+            app.apply(Action::CyclePeriod);
         });
     }
     std::fs::remove_dir_all(dir).ok();

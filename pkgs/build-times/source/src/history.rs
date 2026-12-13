@@ -34,6 +34,15 @@ pub enum Kind {
     Update,
 }
 
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Build => "build",
+            Self::Update => "update",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActivationKind {
     Switch,
@@ -51,8 +60,45 @@ impl ActivationKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Activation {
+    /// When the activation began; its own run log carries this stamp.
+    pub started: Timestamp,
     pub seconds: u32,
     pub kind: ActivationKind,
+}
+
+/// How a run ended, read from its exit status.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Outcome {
+    Succeeded,
+    Failed,
+    /// Stopped by a signal: the window closed, Ctrl-C or a service stop.
+    Interrupted,
+    /// SIGKILL, which on a desktop is almost always the out-of-memory killer.
+    Killed,
+}
+
+impl Outcome {
+    pub const FAILURES: [Self; 3] = [Self::Failed, Self::Interrupted, Self::Killed];
+
+    pub fn of(exit: i32) -> Self {
+        match exit {
+            0 => Self::Succeeded,
+            // 128 + SIGHUP, SIGINT or SIGTERM.
+            129 | 130 | 143 => Self::Interrupted,
+            // 128 + SIGKILL.
+            137 => Self::Killed,
+            _ => Self::Failed,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Succeeded => "ok",
+            Self::Failed => "failed",
+            Self::Interrupted => "interrupted",
+            Self::Killed => "killed",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,6 +121,10 @@ impl Rebuild {
         self.exit == 0
     }
 
+    pub fn outcome(&self) -> Outcome {
+        Outcome::of(self.exit)
+    }
+
     /// The build duration; updates do not record one separately.
     pub fn build_seconds(&self) -> Option<u32> {
         (self.kind == Kind::Build).then_some(self.seconds)
@@ -93,6 +143,8 @@ pub struct Diagnostics {
     pub malformed_lines: Vec<u32>,
     /// Activations with no preceding successful build to attach to.
     pub orphan_activations: usize,
+    /// The file ended mid-line, as it does while a recorder is appending.
+    pub incomplete_tail: bool,
 }
 
 const REMEMBERED_MALFORMED_LINES: usize = 8;
@@ -114,29 +166,32 @@ impl History {
 
     pub fn parse(text: &str) -> Self {
         let mut history = Self {
-            rebuilds: Vec::with_capacity(text.len() / 40),
+            // Records average about 40 bytes.
+            rebuilds: Vec::with_capacity(text.len() / 48),
             tools: vec![PINNED.into()],
             diagnostics: Diagnostics::default(),
         };
         // The successful build that the next activation belongs to.
         let mut awaiting_activation: Option<usize> = None;
-        for (index, raw) in text.lines().enumerate() {
-            let line = u32::try_from(index + 1).unwrap_or(u32::MAX);
-            let raw = raw.trim();
-            if raw.is_empty() || (line == 1 && raw.starts_with("started,")) {
+        let mut lines = text.split('\n').peekable();
+        let mut number: u32 = 0;
+        while let Some(raw) = lines.next() {
+            number = number.saturating_add(1);
+            let raw = raw.trim_ascii();
+            if raw.is_empty() || (number == 1 && raw.starts_with("started,")) {
                 continue;
             }
             let Some(record) = Record::parse(raw) else {
-                history.malformed(line);
+                // Only the final piece can lack its newline.
+                if lines.peek().is_none() {
+                    history.diagnostics.incomplete_tail = true;
+                } else {
+                    history.malformed(number);
+                }
                 continue;
             };
             match record.operation {
-                "build" | "update" => {
-                    let kind = if record.operation == "build" {
-                        Kind::Build
-                    } else {
-                        Kind::Update
-                    };
+                Operation::Build(kind) => {
                     let tool = history.intern(record.via);
                     history.rebuilds.push(Rebuild {
                         started: record.started,
@@ -146,12 +201,12 @@ impl History {
                         tool,
                         activation: None,
                         failed_activations: 0,
-                        line,
+                        line: number,
                     });
                     awaiting_activation = (kind == Kind::Build && record.exit == 0)
                         .then(|| history.rebuilds.len() - 1);
                 }
-                "activate" | "boot" => {
+                Operation::Activate(kind) => {
                     let Some(index) = awaiting_activation else {
                         history.diagnostics.orphan_activations += 1;
                         continue;
@@ -159,12 +214,9 @@ impl History {
                     let build = &mut history.rebuilds[index];
                     if record.exit == 0 {
                         build.activation = Some(Activation {
+                            started: record.started,
                             seconds: record.seconds,
-                            kind: if record.operation == "boot" {
-                                ActivationKind::Boot
-                            } else {
-                                ActivationKind::Switch
-                            },
+                            kind,
                         });
                         awaiting_activation = None;
                     } else {
@@ -172,7 +224,7 @@ impl History {
                     }
                 }
                 // `sync` and future operations are valid records without durations to chart.
-                _ => {}
+                Operation::Other => {}
             }
         }
         // Records are appended when an action finishes, so a long run can be
@@ -225,11 +277,28 @@ impl History {
             .filter(|r| r.succeeded() && r.kind == Kind::Build)
             .count()
     }
+
+    /// The rebuild recorded on `line`, which identifies it across reloads of
+    /// an appended file.
+    pub fn find(&self, started: Timestamp, line: u32) -> Option<u32> {
+        let from = self.rebuilds.partition_point(|r| r.started < started);
+        self.rebuilds[from..]
+            .iter()
+            .take_while(|r| r.started == started)
+            .position(|r| r.line == line)
+            .map(|offset| (from + offset) as u32)
+    }
+}
+
+enum Operation {
+    Build(Kind),
+    Activate(ActivationKind),
+    Other,
 }
 
 struct Record<'a> {
     started: Timestamp,
-    operation: &'a str,
+    operation: Operation,
     seconds: u32,
     exit: i32,
     via: &'a str,
@@ -237,11 +306,18 @@ struct Record<'a> {
 
 impl<'a> Record<'a> {
     fn parse(line: &'a str) -> Option<Self> {
-        let mut fields = line.split(',').map(str::trim);
+        let mut fields = line.split(',').map(str::trim_ascii);
         let started = parse_timestamp(fields.next()?)?;
-        let operation = fields.next().filter(|op| !op.is_empty())?;
-        let seconds = fields.next()?.parse().ok()?;
-        let exit = fields.next()?.parse().ok()?;
+        let operation = match fields.next()? {
+            "build" => Operation::Build(Kind::Build),
+            "update" => Operation::Build(Kind::Update),
+            "activate" => Operation::Activate(ActivationKind::Switch),
+            "boot" => Operation::Activate(ActivationKind::Boot),
+            "" => return None,
+            _ => Operation::Other,
+        };
+        let seconds = parse_unsigned(fields.next()?)?;
+        let exit = parse_exit(fields.next()?)?;
         let via = fields.next().unwrap_or("");
         if fields.next().is_some() {
             return None;
@@ -253,6 +329,26 @@ impl<'a> Record<'a> {
             exit,
             via,
         })
+    }
+}
+
+/// Digits only, without the sign and whitespace `str::parse` would accept.
+fn parse_unsigned(text: &str) -> Option<u32> {
+    if text.is_empty() || text.len() > 10 {
+        return None;
+    }
+    text.bytes().try_fold(0u32, |n, c| {
+        if !c.is_ascii_digit() {
+            return None;
+        }
+        n.checked_mul(10)?.checked_add(u32::from(c - b'0'))
+    })
+}
+
+fn parse_exit(text: &str) -> Option<i32> {
+    match text.strip_prefix('-') {
+        Some(digits) => parse_unsigned(digits).and_then(|n| i32::try_from(n).ok().map(|n| -n)),
+        None => parse_unsigned(text).and_then(|n| i32::try_from(n).ok()),
     }
 }
 
@@ -311,79 +407,10 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
-/// The log `nixos-rebuild-desktop` wrote for a run started at `started`:
-/// `YYYYMMDDTHHMMSSZ-PID.log` beside `times.csv`.
-pub fn log_stamp(started: Timestamp) -> Option<String> {
-    let time = chrono::DateTime::from_timestamp(started, 0)?;
-    Some(time.format("%Y%m%dT%H%M%SZ").to_string())
-}
-
-/// Finds run logs once; `nh` runs have none.
-#[derive(Debug, Default)]
-pub struct LogIndex {
-    by_start: std::collections::HashMap<Timestamp, RunLog>,
-}
-
-#[derive(Debug)]
-pub struct RunLog {
-    pub path: std::path::PathBuf,
-    pub bytes: u64,
-}
-
-impl LogIndex {
-    pub fn scan(dir: &Path) -> Self {
-        let mut by_start = std::collections::HashMap::new();
-        let Ok(entries) = fs::read_dir(dir) else {
-            return Self { by_start };
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let Some(name) = name.to_str() else { continue };
-            let Some((stamp, rest)) = name.split_once('-') else {
-                continue;
-            };
-            if !rest.ends_with(".log") {
-                continue;
-            }
-            if let Some(started) = parse_log_stamp(stamp) {
-                let bytes = entry.metadata().map_or(0, |m| m.len());
-                by_start.insert(
-                    started,
-                    RunLog {
-                        path: entry.path(),
-                        bytes,
-                    },
-                );
-            }
-        }
-        Self { by_start }
-    }
-
-    pub fn get(&self, started: Timestamp) -> Option<&RunLog> {
-        self.by_start.get(&started)
-    }
-}
-
-fn parse_log_stamp(stamp: &str) -> Option<Timestamp> {
-    let b = stamp.as_bytes();
-    if b.len() != 16 || !stamp.is_ascii() || b[8] != b'T' || b[15] != b'Z' {
-        return None;
-    }
-    parse_timestamp(&format!(
-        "{}-{}-{}T{}:{}:{}Z",
-        &stamp[0..4],
-        &stamp[4..6],
-        &stamp[6..8],
-        &stamp[9..11],
-        &stamp[11..13],
-        &stamp[13..15]
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::SAMPLE;
+    use crate::fixtures::{SAMPLE, at};
 
     #[test]
     fn pairs_each_successful_build_with_its_first_activation() {
@@ -393,6 +420,10 @@ mod tests {
         assert_eq!(
             (ok[0].seconds, ok[0].activation.map(|a| a.seconds)),
             (622, Some(122))
+        );
+        assert_eq!(
+            ok[0].activation.map(|a| a.started),
+            Some(at("2026-11-02T16:40:21Z"))
         );
         assert_eq!((ok[1].seconds, ok[1].activation), (45, None));
         assert_eq!(history.tool_name(ok[1].tool), PINNED);
@@ -413,6 +444,7 @@ mod tests {
         // Before any build, after a paired one, and after a failed one.
         assert_eq!(history.diagnostics.orphan_activations, 3);
         assert_eq!(history.successful_builds(), 3);
+        assert!(!history.diagnostics.incomplete_tail);
     }
 
     #[test]
@@ -425,11 +457,24 @@ mod tests {
             2026-02-30T16:29:46Z,build,5,0\n\
             2026-11-02T16:29:46Z,,5,0\n\
             2026-11-02T16:29:46Z,build,5,0,nh,extra\n\
+            2026-11-02T16:29:46Z,build,+5,0\n\
+            2026-11-02T16:29:46Z,build,99999999999,0\n\
             2026-11-02T17:29:46+01:00,build,7,0\n";
         let history = History::parse(text);
         assert_eq!(history.rebuilds.len(), 2);
-        assert_eq!(history.diagnostics.malformed, 5);
+        assert_eq!(history.diagnostics.malformed, 7);
         assert_eq!(history.rebuilds[0].started, history.rebuilds[1].started);
+    }
+
+    #[test]
+    fn an_unfinished_last_line_is_not_malformed() {
+        let history = History::parse("2026-11-02T16:29:46Z,build,60,0\n2026-11-02T17:00:00Z,bu");
+        assert_eq!(history.rebuilds.len(), 1);
+        assert_eq!(history.diagnostics.malformed, 0);
+        assert!(history.diagnostics.incomplete_tail);
+        // A complete final line without a newline still counts.
+        let history = History::parse("2026-11-02T16:29:46Z,build,60,0");
+        assert_eq!(history.rebuilds.len(), 1);
     }
 
     #[test]
@@ -441,13 +486,16 @@ mod tests {
 2026-11-05T10:01:20Z,boot,12,0,nh
 2026-11-06T10:00:00Z,update,300,0
 2026-11-06T10:05:00Z,activate,10,0
+2026-11-07T10:00:00Z,sync,3,0
 ";
         let history = History::parse(text);
         let r = &history.rebuilds;
+        assert_eq!(r.len(), 3);
         assert_eq!((r[0].activation, r[0].failed_activations), (None, 1));
         assert_eq!(
             r[1].activation,
             Some(Activation {
+                started: at("2026-11-05T10:01:20Z"),
                 seconds: 12,
                 kind: ActivationKind::Boot
             })
@@ -459,14 +507,30 @@ mod tests {
     }
 
     #[test]
-    fn sorts_out_of_order_records_by_start() {
+    fn classifies_exit_statuses() {
+        assert_eq!(Outcome::of(0), Outcome::Succeeded);
+        assert_eq!(Outcome::of(1), Outcome::Failed);
+        assert_eq!(Outcome::of(128), Outcome::Failed);
+        assert_eq!(Outcome::of(130), Outcome::Interrupted);
+        assert_eq!(Outcome::of(143), Outcome::Interrupted);
+        assert_eq!(Outcome::of(137), Outcome::Killed);
+        let history = History::parse("2026-11-04T10:00:00Z,build,4,-1\n");
+        assert_eq!(history.rebuilds[0].exit, -1);
+    }
+
+    #[test]
+    fn sorts_out_of_order_records_and_finds_them_by_line() {
         let text = "\
 2026-11-04T12:00:00Z,build,5,0
 2026-11-04T10:00:00Z,build,9000,0
+2026-11-04T10:00:00Z,build,7,0
 ";
         let history = History::parse(text);
         assert_eq!(history.rebuilds[0].seconds, 9000);
         assert_eq!(history.rebuilds[0].line, 2);
+        assert_eq!(history.find(at("2026-11-04T10:00:00Z"), 3), Some(1));
+        assert_eq!(history.find(at("2026-11-04T12:00:00Z"), 1), Some(2));
+        assert_eq!(history.find(at("2026-11-04T12:00:00Z"), 2), None);
     }
 
     #[test]
@@ -489,17 +553,21 @@ mod tests {
     }
 
     #[test]
-    fn finds_logs_by_their_start_stamp() {
-        let started = parse_timestamp("2026-10-29T22:55:27Z").unwrap();
-        assert_eq!(log_stamp(started).as_deref(), Some("20261029T225527Z"));
-        assert_eq!(parse_log_stamp("20261029T225527Z"), Some(started));
-        let dir = std::env::temp_dir().join(format!("build-times-logs-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("20261029T225527Z-1969116.log"), "x").unwrap();
-        fs::write(dir.join("times.csv"), "").unwrap();
-        let index = LogIndex::scan(&dir);
-        assert_eq!(index.get(started).map(|log| log.bytes), Some(1));
-        assert!(index.get(started + 1).is_none());
-        fs::remove_dir_all(dir).unwrap();
+    fn arbitrary_bytes_never_panic() {
+        let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+        let alphabet = b"0123456789-:TZ,.\n\r abuildactivatenh";
+        for _ in 0..2000 {
+            let length = (state % 120) as usize;
+            let text: Vec<u8> = (0..length)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    alphabet[(state % alphabet.len() as u64) as usize]
+                })
+                .collect();
+            let history = History::parse(&String::from_utf8_lossy(&text));
+            assert!(history.rebuilds.is_sorted_by_key(|r| r.started));
+        }
     }
 }

@@ -1,7 +1,7 @@
 { lib, rustPlatform }:
 rustPlatform.buildRustPackage {
   pname = "build-times";
-  version = "2.0.0";
+  version = "2.1.0";
   src = ./source;
   cargoLock.lockFile = ./source/Cargo.lock;
   cargoTestFlags = [ "--all-targets" ];
