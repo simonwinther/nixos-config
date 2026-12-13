@@ -40,11 +40,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797200663,
-        "narHash": "sha256-QX3CMi+lpfUwWe9psk3+OMU7nEuXy3TnZc6Qw6y66cw=",
+        "lastModified": 1797203155,
+        "narHash": "sha256-rLaztZOf6WMnu/xDc3mOAeGI6a/FtV5I4sZYDIxlhdA=",
         "owner": "simonwinther",
         "repo": "build-times",
-        "rev": "b4a08c7d715015bbc2fd89548c2f3b87897c82bf",
+        "rev": "eb1ced9ff0b201cf807d2a0d8efd7bdb447d504d",
         "type": "github"
       },
       "original": {
