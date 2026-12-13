@@ -9,8 +9,8 @@
 AGENTS.md: 24/11/2026
 README.md: 13/12/2026
 docs: 12/12/2026
-flake.lock: 25/11/2026
-flake.nix: 25/11/2026
+flake.lock: 13/12/2026
+flake.nix: 13/12/2026
 hosts/desktop: 24/11/2026
 hosts/lambda: 10/12/2026
 lib: 28/10/2026
@@ -38,10 +38,9 @@ modules/nixos/storage.nix: 30/10/2026
 modules/nixos/vpn.nix: 01/12/2026
 pkgs/background-grid.nix: 18/10/2026
 pkgs/breakd: 18/10/2026
-pkgs/build-times: 13/12/2026
 pkgs/canvas-mcp: 18/10/2026
 pkgs/clipboard-picker.nix: unknown
-pkgs/default.nix: 25/11/2026
+pkgs/default.nix: 13/12/2026
 pkgs/desktop-bar.nix: 17/11/2026
 pkgs/desktop-ring.nix: 17/11/2026
 pkgs/desktop-search.nix: 17/11/2026

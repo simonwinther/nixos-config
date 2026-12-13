@@ -3,6 +3,7 @@
   osConfig,
   lib,
   pkgs,
+  packages,
   host,
   profile,
   ...
@@ -19,7 +20,7 @@ let
       pkgs.git
       pkgs.coreutils
       pkgs.util-linux
-      (pkgs.callPackage ../../pkgs/build-times { })
+      packages.build-times
     ];
     text = ''
       repo=${lib.escapeShellArg cfg.repository}
