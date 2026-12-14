@@ -135,13 +135,14 @@
     packages.hendrix-vpn
     pkgs.openconnect
   ];
-  # KUnet redirects to KU's identity provider. Both have public DNS records
-  # but require campus access. The kernel drops these routes with the tunnel.
+  # KUnet needs campus access for the page, sign-in and static assets.
+  # The kernel drops these host routes with the tunnel.
   environment.etc = lib.genAttrs [ "vpnc/post-connect.d/kunet" "vpnc/reconnect.d/kunet" ] (_: {
     text = ''
       if [ "$TUNDEV" = kuvpn ] && [ "''${HENDRIX_SPLIT_TUNNEL_V1:-}" = 1 ]; then
         ip -4 route replace 192.38.114.4/32 dev kuvpn  # kunet.ku.dk
         ip -4 route replace 130.226.237.87/32 dev kuvpn  # id.ku.dk
+        ip -4 route replace 130.226.237.79/32 dev kuvpn  # cdn.ku.dk
       fi
     '';
   });

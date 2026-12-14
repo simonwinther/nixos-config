@@ -244,6 +244,7 @@
         diff -u - actual <<'ROUTES'
       -4 route replace 192.38.114.4/32 dev kuvpn
       -4 route replace 130.226.237.87/32 dev kuvpn
+      -4 route replace 130.226.237.79/32 dev kuvpn
       ROUTES
         unset HENDRIX_SPLIT_TUNNEL_V1
       done
