@@ -8,7 +8,7 @@
 .gitmodules: 24/10/2026
 AGENTS.md: 24/11/2026
 README.md: 14/12/2026
-docs: 12/12/2026
+docs: 14/12/2026
 flake.lock: 14/12/2026
 flake.nix: 13/12/2026
 hosts/desktop: 24/11/2026
@@ -22,7 +22,7 @@ modules/home/default.nix: 12/12/2026
 modules/home/desktop-ring.nix: 22/10/2026
 modules/home/dotfiles.nix: 28/10/2026
 modules/home/editors.nix: unknown
-modules/home/hendrix.nix: 16/11/2026
+modules/home/hendrix.nix: 14/12/2026
 modules/home/obs.nix: 17/11/2026
 modules/home/packages.nix: 12/12/2026
 modules/home/rebuild.nix: 14/12/2026
@@ -35,7 +35,7 @@ modules/nixos/gaming-mode.nix: 28/11/2026
 modules/nixos/network.nix: 01/12/2026
 modules/nixos/secrets.nix: 18/10/2026
 modules/nixos/storage.nix: 30/10/2026
-modules/nixos/vpn.nix: 01/12/2026
+modules/nixos/vpn.nix: 14/12/2026
 pkgs/background-grid.nix: 18/10/2026
 pkgs/breakd: 18/10/2026
 pkgs/canvas-mcp: 18/10/2026

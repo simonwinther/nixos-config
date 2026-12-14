@@ -224,6 +224,49 @@
       PYTEST
       touch "$out"
     '';
+  kunet =
+    let
+      host = self.nixosConfigurations.lambda.config;
+      hooks = host.environment.etc;
+      launcher = host.home-manager.users.simon.home.file.".local/bin/kunet".source;
+    in
+    pkgs.runCommand "kunet" { } ''
+      # Source the hooks just as vpnc does, with no access to the routing table.
+      ip() { echo "$*"; }
+      for hook in ${hooks."vpnc/post-connect.d/kunet".source} ${hooks."vpnc/reconnect.d/kunet".source}; do
+        TUNDEV=kuvpn
+        test -z "$(source "$hook")"
+        HENDRIX_SPLIT_TUNNEL_V1=1
+        TUNDEV=tun0
+        test -z "$(source "$hook")"
+        TUNDEV=kuvpn
+        source "$hook" > actual
+        diff -u - actual <<'ROUTES'
+      -4 route replace 192.38.114.4/32 dev kuvpn
+      -4 route replace 130.226.237.87/32 dev kuvpn
+      ROUTES
+        unset HENDRIX_SPLIT_TUNNEL_V1
+      done
+
+      export XDG_DATA_HOME="$PWD" PATH="$PWD:$PATH"
+      mkdir hendrix
+      cat > hendrix/hendrix.py <<'PY'
+      def ensure_vpn():
+          print("vpn", flush=True)
+      PY
+      cat > xdg-open <<'SH'
+      #!${pkgs.runtimeShell}
+      echo "$@"
+      SH
+      chmod +x xdg-open
+      ${launcher} > actual
+      printf 'vpn\nhttps://kunet.ku.dk/\n' | diff -u - actual
+      echo 'def ensure_vpn(): raise RuntimeError("offline")' > hendrix/hendrix.py
+      if ${launcher} > actual 2> error; then exit 1; fi
+      test ! -s actual
+      grep -qx offline error
+      touch "$out"
+    '';
   private-runtime-integration =
     let
       live = self.nixosConfigurations.desktop-live.config;
