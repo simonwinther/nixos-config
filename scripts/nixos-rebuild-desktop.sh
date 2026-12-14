@@ -7,35 +7,27 @@ activation_action=${activation_action:?Missing activation action}
 
 usage() {
   cat <<'HELP'
-Usage: nixos-rebuild-desktop [build|sync|activate|update|times [OPTIONS]]
+Usage: nixos-rebuild-desktop [build|sync|activate|update]
   build     Build the clean, pinned checkout without activation (default).
   sync      Initialize/check out recorded submodule revisions; no pull or build.
   activate  Apply the last successful build, only if its source still matches.
   update    Fast-forward main, sync pinned sources, build and switch this host.
-  times     Chart and analyse rebuild durations (text report when piped).
-            Options such as --since 30d or --tool nh go to build-times;
-            see build-times --help.
 HELP
 }
 
 operation=${1:-build}
 case "$operation" in
   -h|--help) usage; exit 0 ;;
-  build|sync|activate|update|times) ;;
+  build|sync|activate|update) ;;
   *) usage >&2; exit 2 ;;
 esac
-if [[ "$operation" != times ]] && (( $# > 1 )); then usage >&2; exit 2; fi
+if (( $# > 1 )); then usage >&2; exit 2; fi
 
 umask 077
 runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-rebuild"
 mkdir -p "$state_dir"
 times="$state_dir/times.csv"
-if [[ "$operation" == times ]]; then
-  # Interactive in a terminal, a text report in pipes and logs; it explains
-  # where the data lives when nothing has been timed yet.
-  exec build-times "${@:2}" -- "$times"
-fi
 exec 9>"$runtime_dir/nixos-rebuild-desktop.lock"
 if ! flock --nonblock 9; then
   echo "Another NixOS source/build/activation action is already running." >&2

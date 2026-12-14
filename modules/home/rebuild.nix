@@ -20,7 +20,6 @@ let
       pkgs.git
       pkgs.coreutils
       pkgs.util-linux
-      packages.build-times
     ];
     text = ''
       repo=${lib.escapeShellArg cfg.repository}
