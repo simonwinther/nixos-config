@@ -64,11 +64,16 @@ internet traffic through KU. The shared tunnel keeps the default route and
 public DNS in place.
 
 Alongside Hendrix and its DNS servers, the NixOS vpnc hooks route
-`kunet.ku.dk`, `id.ku.dk`, `cdn.ku.dk` and `www2.adm.ku.dk` through `kuvpn`.
+`kunet.ku.dk`, `id.ku.dk`, `cdn.ku.dk`, `www2.adm.ku.dk` and `sb.stads.ku.dk`
+through `kuvpn`.
 If sign-in succeeds but the home page stays blank, check that the browser
 can load assets from `cdn.ku.dk`. If Selvbetjening shows only the header,
 check `www2.adm.ku.dk`. The outer page on `pkunet-webapi.ku.dk` shares
-KUnet's address. If KU changes an IPv4 address, update the host routes in
+KUnet's address. The enrolment and exam link inside Selvbetjening also
+needs the STADS host `sb.stads.ku.dk`. Test it through the menu so the
+browser uses the signed-in session.
+
+If KU changes an IPv4 address, update the host routes in
 `modules/nixos/vpn.nix` and the expected routes in `tests/checks.nix`.
 The hooks run on connection and reconnection. A rebuild leaves an active
 tunnel alone, so it can retain the previous routes until the next connection.

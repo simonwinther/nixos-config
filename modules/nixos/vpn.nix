@@ -135,7 +135,7 @@
     packages.hendrix-vpn
     pkgs.openconnect
   ];
-  # KUnet needs campus access for the page, sign-in, assets and self-service.
+  # KUnet, its sign-in and assets, self-service and STADS need campus access.
   # The kernel drops these host routes with the tunnel.
   environment.etc = lib.genAttrs [ "vpnc/post-connect.d/kunet" "vpnc/reconnect.d/kunet" ] (_: {
     text = ''
@@ -144,6 +144,7 @@
         ip -4 route replace 130.226.237.87/32 dev kuvpn  # id.ku.dk
         ip -4 route replace 130.226.237.79/32 dev kuvpn  # cdn.ku.dk
         ip -4 route replace 130.226.237.49/32 dev kuvpn  # www2.adm.ku.dk
+        ip -4 route replace 192.38.114.10/32 dev kuvpn  # sb.stads.ku.dk
       fi
     '';
   });
