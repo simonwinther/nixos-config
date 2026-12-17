@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
+import select
 from pathlib import Path
 import shutil
 import struct
@@ -332,36 +333,22 @@ else:
             time.sleep(0.01)
         return host, socket_path
 
-    def answer(self, host, ok):
-        size = struct.unpack("=I", host.stdout.read(4))[0]
-        request = json.loads(host.stdout.read(size))
-        self.assertEqual(request["action"], "open")
-        host.stdin.write(frame({"id": request["id"], "ok": ok}))
-        host.stdin.flush()
-        return request
-
-    def test_open_reuses_the_extension_window_and_focuses_it(self):
+    def test_open_preserves_existing_windows_even_when_extension_is_listening(self):
         host, socket_path = self.listening_host()
-        url = project()["url"]
-        with ThreadPoolExecutor(1) as pool:
-            opened = pool.submit(self.run_picker, "--open", url)
-            self.assertEqual(self.answer(host, True)["url"], url)
-            self.assertEqual(opened.result().returncode, 0)
-        self.assertFalse(self.launch.exists())
-        self.assertIn('"address:0x2"', json.loads(self.focus.read_text())[1])
-        host.stdin.close()
-        self.assertEqual(host.wait(5), 0)
+        try:
+            for url in (project()["url"], "https://chatgpt.com"):
+                result = self.run_picker("--open", url)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.wait_for_launch()["argv"], ["--", "chromium", "--app=" + url])
+                self.launch.unlink()
+                self.assertFalse(select.select([host.stdout], [], [], 0)[0],
+                                 "Opening a project must not request navigation of an existing window")
+                self.assertFalse(self.focus.exists())
+        finally:
+            host.stdin.close()
+            self.assertEqual(host.wait(5), 0)
+            host.stdout.close()
         self.assertFalse(socket_path.exists())
-
-    def test_open_starts_a_window_when_the_extension_cannot_reuse_one(self):
-        host, _ = self.listening_host()
-        with ThreadPoolExecutor(1) as pool:
-            opened = pool.submit(self.run_picker, "--open", "https://chatgpt.com")
-            self.answer(host, False)
-            self.assertEqual(opened.result().returncode, 0)
-        self.assertEqual(self.wait_for_launch()["argv"], ["--", "chromium", "--app=https://chatgpt.com"])
-        host.stdin.close()
-        host.wait(5)
 
     def test_open_without_a_browser_starts_a_window_and_rejects_other_sites(self):
         self.assertEqual(self.run_picker("--open", "https://chatgpt.com").returncode, 0)

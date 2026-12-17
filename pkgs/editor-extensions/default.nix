@@ -113,6 +113,7 @@ let
     "ms-vscode-remote.remote-ssh-edit@0.87.0@undefined"
     "ms-vscode.remote-explorer@0.5.0@undefined"
     "openai.chatgpt@26.825.51511@linux-x64"
+    "VSpaceCode.whichkey@0.11.4@universal"
     "vscodevim.vim@1.32.4@universal"
   ];
   cursor = forEditor "cursor";

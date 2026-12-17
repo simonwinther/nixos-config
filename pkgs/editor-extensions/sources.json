@@ -2040,5 +2040,19 @@
     "hash": "sha256-Kph5nQgbRSgDVqo2n2eXoQXh7ga0o8/oNkQyoSZxHZo=",
     "archiveName": "catppuccin.catppuccin-vsc-3.18.1-universal.vsix",
     "retainedArchive": false
+  },
+  "VSpaceCode.whichkey@0.11.4@universal": {
+    "id": "VSpaceCode.whichkey",
+    "version": "0.11.4",
+    "platform": "universal",
+    "editors": [
+      "vscode"
+    ],
+    "publisher": "VSpaceCode",
+    "name": "whichkey",
+    "url": "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/VSpaceCode/vsextensions/whichkey/0.11.4/vspackage",
+    "hash": "sha256-mgvI/8Y3naw3Zmud73UYcAEKz6B0Q4tf+0uL3UWcAD0=",
+    "archiveName": "VSpaceCode.whichkey-0.11.4-universal.vsix",
+    "retainedArchive": false
   }
 }

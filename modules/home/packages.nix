@@ -56,7 +56,9 @@ let
       (
         row:
         # Compiler wrappers also provide cc/c++; retain GCC as the default.
-        if row.arch == "chatgpt-bin" then
+        if row.arch == "chromium" then
+          config.programs.chromium.finalPackage
+        else if row.arch == "chatgpt-bin" then
           chatgpt
         else if row.arch == "visual-studio-code-bin" then
           vscode
@@ -83,6 +85,7 @@ let
       pygobject3
       pillow
       numpy
+      scipy
       matplotlib
       pip
       poetry-core
@@ -96,7 +99,6 @@ in
       ghostty
       starship
       neovim
-      chromium
       nautilus
       nautilus-python
       hypridle
