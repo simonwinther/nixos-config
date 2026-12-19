@@ -1,11 +1,14 @@
 use std::{
     io::{self, Write},
+    net::Shutdown,
     os::{fd::AsRawFd, unix::net::UnixStream},
+    pin::pin,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
         mpsc as std_mpsc,
     },
+    task::{Context, Wake, Waker},
     thread,
     time::Duration,
 };
@@ -148,6 +151,15 @@ fn run_idle_monitor(
     )
 }
 
+// Closing the event receiver must interrupt poll even on a quiet compositor.
+struct WakeOnClose(UnixStream);
+
+impl Wake for WakeOnClose {
+    fn wake(self: Arc<Self>) {
+        let _ = self.0.shutdown(Shutdown::Read);
+    }
+}
+
 fn run_idle_connection(
     connection: Connection,
     mut state: IdleState,
@@ -160,8 +172,13 @@ fn run_idle_connection(
     connection.display().get_registry(&queue_handle, ());
     connection.display().sync(&queue_handle, ());
     let mut capability_sender = Some(capability_sender);
+    let cancel_socket = Arc::new(WakeOnClose(cancel_socket));
+    let waker = Waker::from(cancel_socket.clone());
+    let mut context = Context::from_waker(&waker);
+    let sender = state.sender.clone();
+    let mut closed = pin!(sender.closed());
     loop {
-        if cancelled.load(Ordering::Acquire) || state.sender.is_closed() {
+        if cancelled.load(Ordering::Acquire) || closed.as_mut().poll(&mut context).is_ready() {
             return Ok(());
         }
         event_queue.dispatch_pending(&mut state)?;
@@ -184,8 +201,9 @@ fn run_idle_connection(
         };
         match wait_for_wayland(
             read.connection_fd().as_raw_fd(),
-            cancel_socket.as_raw_fd(),
+            cancel_socket.0.as_raw_fd(),
             writable,
+            state.pending_event.is_some(),
         )? {
             PollResult::Cancelled => return Ok(()),
             PollResult::Ready => match read.read() {
@@ -205,7 +223,12 @@ enum PollResult {
     Retry,
 }
 
-fn wait_for_wayland(wayland_fd: i32, cancel_fd: i32, writable: bool) -> io::Result<PollResult> {
+fn wait_for_wayland(
+    wayland_fd: i32,
+    cancel_fd: i32,
+    writable: bool,
+    pending_event: bool,
+) -> io::Result<PollResult> {
     use nix::libc;
 
     let mut descriptors = [
@@ -220,10 +243,14 @@ fn wait_for_wayland(wayland_fd: i32, cancel_fd: i32, writable: bool) -> io::Resu
             revents: 0,
         },
     ];
+    // Only a full event channel needs periodic retries. Socket activity,
+    // cancellation and receiver closure all wake poll directly.
+    let timeout_ms = if pending_event { 100 } else { -1 };
     // SAFETY: descriptors points to two initialized pollfd values that remain
     // alive and exclusively borrowed for the duration of poll. The FDs belong
     // to this worker and cannot be closed while it is polling.
-    let result = unsafe { libc::poll(descriptors.as_mut_ptr(), descriptors.len() as _, 100) };
+    let result =
+        unsafe { libc::poll(descriptors.as_mut_ptr(), descriptors.len() as _, timeout_ms) };
     if result < 0 {
         let error = io::Error::last_os_error();
         return if error.kind() == io::ErrorKind::Interrupted {
@@ -239,8 +266,6 @@ fn wait_for_wayland(wayland_fd: i32, cancel_fd: i32, writable: bool) -> io::Resu
     {
         return Ok(PollResult::Ready);
     }
-    // A short timeout also retries a full event channel without blocking the
-    // Wayland thread, and notices when the daemon has dropped its receiver.
     Ok(PollResult::Retry)
 }
 
@@ -357,6 +382,7 @@ delegate_noop!(IdleState: ignore ext_idle_notifier_v1::ExtIdleNotifierV1);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read;
 
     #[test]
     fn cancellation_wakes_an_unresponsive_wayland_socket() {
@@ -364,17 +390,45 @@ mod tests {
         let (mut cancel, cancel_receiver) = UnixStream::pair().unwrap();
         cancel.write_all(&[1]).unwrap();
         assert_eq!(
-            wait_for_wayland(wayland.as_raw_fd(), cancel_receiver.as_raw_fd(), false).unwrap(),
+            wait_for_wayland(
+                wayland.as_raw_fd(),
+                cancel_receiver.as_raw_fd(),
+                false,
+                false
+            )
+            .unwrap(),
             PollResult::Cancelled
         );
     }
 
     #[test]
-    fn stop_joins_worker_when_compositor_never_replies_to_registry() {
-        let (wayland, _compositor) = UnixStream::pair().unwrap();
+    fn quiet_socket_waits_for_data_without_retrying() {
+        let (wayland, mut compositor) = UnixStream::pair().unwrap();
+        let (_wake, cancel) = UnixStream::pair().unwrap();
+        let (tx, rx) = std_mpsc::channel();
+        let worker = thread::spawn(move || {
+            let result = wait_for_wayland(wayland.as_raw_fd(), cancel.as_raw_fd(), false, false);
+            tx.send(result.unwrap()).unwrap();
+        });
+        assert_eq!(
+            rx.recv_timeout(Duration::from_millis(250)),
+            Err(std_mpsc::RecvTimeoutError::Timeout)
+        );
+        compositor.write_all(&[1]).unwrap();
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+            PollResult::Ready
+        );
+        worker.join().unwrap();
+    }
+
+    fn idle_worker(
+        sender: mpsc::Sender<IdleEvent>,
+        pending_event: Option<IdleEvent>,
+    ) -> (IdleMonitor, UnixStream, std_mpsc::Receiver<bool>) {
+        let (wayland, mut compositor) = UnixStream::pair().unwrap();
         let connection = Connection::from_socket(wayland).unwrap();
         let (wake, cancel_socket) = UnixStream::pair().unwrap();
-        let (sender, _receiver) = mpsc::channel(1);
         let (capability_sender, _capability_receiver) = std_mpsc::sync_channel(1);
         let (finished_sender, finished_receiver) = std_mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -386,7 +440,7 @@ mod tests {
                     timeout_ms: 1_000,
                     ignore_inhibitors: false,
                     sender,
-                    pending_event: None,
+                    pending_event,
                     seat: None,
                     notifier: None,
                     notification: None,
@@ -399,17 +453,50 @@ mod tests {
             );
             finished_sender.send(result.is_ok()).unwrap();
         });
-        let mut monitor = IdleMonitor {
+        let monitor = IdleMonitor {
             capability: IdleCapability::Unavailable,
             cancelled,
             wake: Some(wake),
             worker: Some(worker),
         };
+        // Wait for the registry request so the worker has registered its waker
+        // and attempted to send any pending event.
+        compositor
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        compositor.read_exact(&mut [0]).unwrap();
+        (monitor, compositor, finished_receiver)
+    }
+
+    #[test]
+    fn stop_joins_worker_when_compositor_never_replies_to_registry() {
+        let (sender, _receiver) = mpsc::channel(1);
+        let (mut monitor, _compositor, finished_receiver) = idle_worker(sender, None);
         monitor.stop();
         assert!(monitor.worker.is_none());
         assert!(finished_receiver.try_recv().unwrap());
         // Stopping twice, followed by Drop, must also be harmless.
         monitor.stop();
+    }
+
+    #[test]
+    fn closing_receiver_wakes_quiet_worker() {
+        let (sender, receiver) = mpsc::channel(1);
+        let (_monitor, _compositor, finished) = idle_worker(sender, None);
+        drop(receiver);
+        assert!(finished.recv_timeout(Duration::from_secs(2)).unwrap());
+    }
+
+    #[tokio::test]
+    async fn full_channel_retries_without_compositor_activity() {
+        let (sender, mut receiver) = mpsc::channel(1);
+        sender.try_send(IdleEvent::Idled).unwrap();
+        let (mut monitor, _compositor, finished) = idle_worker(sender, Some(IdleEvent::Resumed));
+        assert_eq!(receiver.try_recv().unwrap(), IdleEvent::Idled);
+        let next = tokio::time::timeout(Duration::from_secs(2), receiver.recv()).await;
+        assert_eq!(next.unwrap(), Some(IdleEvent::Resumed));
+        monitor.stop();
+        assert!(finished.try_recv().unwrap());
     }
 
     #[test]
