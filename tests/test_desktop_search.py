@@ -62,6 +62,7 @@ class SearchTests(unittest.TestCase):
         self.environment["XDG_DATA_DIRS"] = str(self.root / "empty-data")
         self.environment.pop("NOTIFY_SOCKET", None)
         self.environment.pop("DESKTOP_SEARCH_CONFIG_FILE", None)
+        self.environment.pop("DESKTOP_MENUS_FILE", None)
         for key in ("HOME", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"):
             Path(self.environment[key]).mkdir(mode=0o700)
         config = self.root / "config/desktop-search"
@@ -177,6 +178,38 @@ class SearchTests(unittest.TestCase):
         target = self.root / "home/literal $HOME; file.txt"
         target.write_text("fixture")
         self.assertTrue(any(item["identifier"] == str(target) for item in self.query("files", "literal")))
+
+    def history_db(self):
+        db = sqlite3.connect(self.root / "state/desktop-search/history.sqlite3")
+        self.addCleanup(db.close)
+        return db
+
+    def test_usage_tracks_ranked_actions_without_changing_calculator_history(self):
+        self.activate("providerlist", "activate", "files")
+        self.activate("providerlist", "activate", "files")
+        self.activate("websearch", "open_url", "https://example.invalid/fixture")
+        self.activate("calc", "save", "123")
+        self.assertEqual(self.query("calc")[0]["text"], "123")
+        self.activate("files", "copypath", str(self.application))
+        self.assertEqual((self.root / "copied").read_text(), str(self.application))
+        rows = self.history_db().execute("SELECT provider,id,count FROM usage").fetchall()
+        self.assertEqual(rows, [("providerlist", "files", 2)])
+
+    def test_old_file_history_cannot_displace_application_or_menu_scores(self):
+        menus = self.root / "config/desktop/menus.json"
+        menus.parent.mkdir()
+        menus.write_text('{"main":{"items":{"Settings":["settings"]}}}')
+        app = self.query("desktopapplications")[0]
+        menu = self.query("menus")[0]
+        with self.history_db() as db:
+            for item in (app, menu):
+                db.execute("INSERT INTO usage VALUES(?,?,7,1)", (item["provider"], item["identifier"]))
+            db.executemany("INSERT INTO usage VALUES('files',?,1,2)",
+                           ((f"/fixture/{i}",) for i in range(10_000)))
+        self.assertEqual(self.query("desktopapplications")[0]["score"], app["score"] + 7)
+        for provider in ("menus", "menus:main"):
+            self.assertEqual(self.query(provider)[0]["score"], menu["score"] + 7)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM usage").fetchone()[0], 10_002)
 
     def test_protobuf_and_cancelled_queries_share_a_persistent_connection(self):
         with self.connection() as connection:

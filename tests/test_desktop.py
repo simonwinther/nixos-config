@@ -265,6 +265,36 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in calls.call_args_list],
                          [["systemctl", "--user", "restart", "desktop-hypridle.service"]] * 2)
 
+    def test_session_starts_with_a_missing_theme_and_keeps_last_generation(self):
+        ctl.prepare_theme()
+        previous = (self.state / "theme").resolve(strict=True)
+        ctl.save_state({"theme": "removed-theme"})
+        with patch.object(shutil, "which", return_value=None), \
+                patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")) as run, \
+                patch.object(ctl, "integrate") as integrate, \
+                patch.object(ctl, "recover_graphics_services") as recover, \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(ctl.main(["session", "start"]), 0)
+            run.assert_any_call(["systemctl", "--user", "start", "desktop-session.target"], check=False)
+            integrate.assert_called_once_with()
+            recover.assert_called_once_with()
+            self.assertIn("theme", errors.getvalue())
+            self.assertEqual(ctl.main(["prepare"]), 1)
+        self.assertEqual((self.state / "theme").resolve(strict=True), previous)
+        self.assertEqual(ctl.selected_theme(), "removed-theme")
+
+    def test_session_continues_after_integration_failure_without_logging_contents(self):
+        with patch.object(shutil, "which", return_value=None), \
+                patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")) as run, \
+                patch.object(ctl, "integrate", side_effect=ValueError("private-value")), \
+                patch.object(ctl, "recover_graphics_services") as recover, \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(ctl.main(["session", "start"]), 0)
+        run.assert_any_call(["systemctl", "--user", "start", "desktop-session.target"], check=False)
+        recover.assert_called_once_with()
+        self.assertIn("integration", errors.getvalue())
+        self.assertNotIn("private-value", errors.getvalue())
+
     def test_session_recovers_only_failed_graphics_services(self):
         failed = "● desktop-awww.service loaded failed failed Wallpaper\nku-vpn.service loaded failed failed VPN\ndesktop-lock.service loaded failed failed Lock\n"
         with patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0, failed)) as calls:
@@ -701,6 +731,40 @@ class LockTests(unittest.TestCase):
         ])
         self.assertEqual([c.args[0] for c in self.brightness.call_args_list],
                          [["keyboard", "off"], ["keyboard", "restore"]])
+
+    def test_layout_failure_does_not_prevent_locking(self):
+        for args in ([], ["--only"]):
+            for failure in (subprocess.TimeoutExpired("hyprctl", 5), FileNotFoundError("hyprctl")):
+                with self.subTest(args=args, failure=failure):
+                    self.popen.reset_mock()
+                    self.child.wait.reset_mock()
+                    self.run.side_effect = [failure, None, None]
+                    self.assertEqual(ctl.main(["lock-worker", *args]), 0)
+                    self.assert_started()
+                    self.assertIn("layout", self.stderr.getvalue())
+
+    def test_power_helper_failures_do_not_interrupt_locker_or_restoration(self):
+        for helper in ("display", "keyboard"):
+            with self.subTest(helper=helper):
+                events = []
+                def power(value, **kwargs):
+                    events.append("display " + value)
+                    if helper == "display":
+                        raise subprocess.TimeoutExpired("hyprctl", 5)
+
+                def keyboard(args):
+                    events.append("keyboard " + args[1])
+                    if helper == "keyboard":
+                        raise FileNotFoundError("brightnessctl")
+
+                self.brightness.side_effect = keyboard
+                self.child.wait.side_effect = lambda: events.append("wait") or 0
+                self.child.__exit__.side_effect = lambda *_: events.append("cleanup") or False
+                with patch.object(ctl, "display_power", side_effect=power):
+                    self.assertEqual(ctl.main(["lock-worker"]), 0)
+                self.assertEqual(events, ["display off", "keyboard off", "wait", "display on",
+                                          "keyboard restore", "cleanup"])
+                self.assertIn(helper, self.stderr.getvalue())
 
     def test_failed_locker_is_reported_and_does_not_blank_displays(self):
         self.child.poll.return_value = self.child.wait.return_value = 1

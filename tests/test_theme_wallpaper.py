@@ -184,6 +184,33 @@ class ThemeWallpaperTests(unittest.TestCase):
             self.assertEqual(images, [["awww", "img", "--outputs", "DP-1", "--transition-type", "none", second]] * 2)
         self.assertEqual((self.state / "state.json").read_bytes(), original)
 
+    def test_unavailable_managed_daemon_falls_back_and_waits_for_readiness(self):
+        ctl = base.ctl
+        image = self.data / "wallpapers/tokyoled/digital-art/background.png"
+        failed = subprocess.CompletedProcess([], 1)
+        ready = subprocess.CompletedProcess([], 0)
+        with patch.object(ctl, "run", side_effect=[failed, failed, failed, ready]) as run, \
+                patch.object(ctl, "background") as launch, patch.object(ctl.time, "sleep") as sleep, \
+                patch.object(ctl, "apply_wallpaper") as apply:
+            ctl.wallpaper(["set", str(image)])
+        self.assertEqual(run.call_args_list[1].args[0], ["systemctl", "--user", "start", "desktop-awww.service"])
+        launch.assert_called_once_with(["awww-daemon", "--no-cache"])
+        sleep.assert_called_once_with(.05)
+        apply.assert_called_once()
+        self.assertEqual((self.state / "background").resolve(), image.resolve())
+
+    def test_unready_fallback_daemon_does_not_change_wallpaper_state(self):
+        ctl = base.ctl
+        image = self.data / "wallpapers/tokyoled/digital-art/background.png"
+        ctl.save_state({"wallpaper": "/previous.png"})
+        with patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 1)), \
+                patch.object(ctl, "background") as launch, patch.object(ctl.time, "sleep"), \
+                self.assertRaisesRegex(ValueError, "did not become ready"):
+            ctl.wallpaper(["set", str(image)])
+        launch.assert_called_once_with(["awww-daemon", "--no-cache"])
+        self.assertEqual(ctl.state()["wallpaper"], "/previous.png")
+        self.assertFalse((self.state / "background").is_symlink())
+
     def test_failed_render_does_not_publish_the_new_wallpaper(self):
         image = self.data / "wallpapers/tokyoled/digital-art/background.png"
         with patch.object(base.ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")), \

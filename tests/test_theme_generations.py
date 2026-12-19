@@ -142,6 +142,17 @@ class ThemeGenerationTests(unittest.TestCase):
             ctl.prepare_theme()
         self.assertNotEqual(self.published(), previous)
 
+    def test_incomplete_generation_manifest_is_a_cache_miss(self):
+        ctl.prepare_theme()
+        previous = self.published()
+        manifest = previous / ".generation.json"
+        data = json.loads(manifest.read_text())
+        del data["directories"]
+        manifest.write_text(json.dumps(data))
+        ctl.prepare_theme()
+        self.assertNotEqual(self.published(), previous)
+        self.assertIn("directories", json.loads((self.published() / ".generation.json").read_text()))
+
     def test_missing_or_corrupt_outputs_are_repaired_with_a_new_generation(self):
         ctl.prepare_theme()
         for filename, damage in (("ghostty.conf", "corrupt"),
