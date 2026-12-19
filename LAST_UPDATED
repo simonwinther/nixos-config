@@ -37,7 +37,7 @@ modules/nixos/secrets.nix: 18/10/2026
 modules/nixos/storage.nix: 30/10/2026
 modules/nixos/vpn.nix: 14/12/2026
 pkgs/background-grid.nix: 18/10/2026
-pkgs/breakd: 18/10/2026
+pkgs/breakd: 19/12/2026
 pkgs/canvas-mcp: 18/10/2026
 pkgs/clipboard-picker.nix: unknown
 pkgs/default.nix: 19/12/2026

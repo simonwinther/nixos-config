@@ -987,15 +987,19 @@ fn output_contains(output: &OutputInfo, x: i32, y: i32) -> bool {
     x >= output.x && x < output.x + logical_width && y >= output.y && y < output.y + logical_height
 }
 
+fn snapshot_runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .enable_time()
+        .build()
+}
+
 fn hyprland_snapshot() -> (Vec<OutputInfo>, Option<(i32, i32)>) {
     std::thread::spawn(|| {
         let Ok(client) = HyprlandClient::from_env() else {
             return (Vec::new(), None);
         };
-        let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .build()
-        else {
+        let Ok(runtime) = snapshot_runtime() else {
             return (Vec::new(), None);
         };
         runtime.block_on(async {
@@ -1041,6 +1045,14 @@ mod tests {
     use breakd_core::MonitorIdentity;
 
     use super::*;
+
+    #[test]
+    fn snapshot_runtime_enforces_hyprland_deadlines() {
+        snapshot_runtime().unwrap().block_on(async {
+            let stalled = std::future::pending::<()>();
+            assert!(tokio::time::timeout(Duration::ZERO, stalled).await.is_err());
+        });
+    }
 
     #[test]
     fn countdown_rounds_up() {
