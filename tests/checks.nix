@@ -28,6 +28,7 @@
         home:
         {
           ".local/bin/desktopctl" = "${packages.desktop-tools}/bin/desktopctl";
+          ".local/bin/gamer-mode" = "${packages.desktop-tools}/bin/gamer-mode";
           ".local/bin/desktop-bar" = "${packages.desktop-bar}/bin/desktop-bar";
           ".local/bin/ssh" = "${packages.hendrix-vpn.launcher}/bin/hendrix-ssh";
         }

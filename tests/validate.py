@@ -58,9 +58,12 @@ editor_source = root / "pkgs/editor-extensions/sources.json"
 if editor_source.exists():
     editor_sources = json.loads(editor_source.read_text())
     assert all(row.get("hash", "").startswith("sha256-") for row in editor_sources.values()), "Unpinned editor extension"
+    # Preserve the migration inventory. New workstation selections are separate.
+    additions = {"vscode": [("VSpaceCode.whichkey", "0.11.4", "universal")]}
     for editor in ["vscode", "cursor"]:
         recorded = json.loads((root / f"docs/inventory/{editor}-extensions.json").read_text())
-        expected = sorted((row["id"], row["version"], row["platform"] or "universal") for row in recorded)
+        expected = [(row["id"], row["version"], row["platform"] or "universal") for row in recorded]
+        expected = sorted(expected + additions.get(editor, []))
         actual = sorted((row["id"], row["version"], row["platform"]) for row in editor_sources.values() if editor in row["editors"])
         assert expected == actual, f"Missing or changed {editor} extension source"
 print(f"Validated {checked} scripts, {len(targets)} unique text targets, {len(mapping)} package decisions, {len(plugins)} locked editor plugins")
