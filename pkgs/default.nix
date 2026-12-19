@@ -6,6 +6,13 @@
 let
   inherit (pkgs) lib;
   dots = ../dotfiles;
+  # Use the same build for the daemon, CLI and the Taildrop wrapper.
+  tailscale = pkgs.tailscale.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ../modules/nixos/patches/tailscale-ignore-overlay-interfaces.patch
+      ../modules/nixos/patches/tailscale-twingate-replies.patch
+    ];
+  });
   projectPicker = pkgs.callPackage ./project-picker.nix { };
   transcode = pkgs.callPackage ./desktop-transcode.nix { };
   tools = pkgs.callPackage ./desktop-tools.nix {
@@ -18,8 +25,9 @@ let
 in
 (import ./extra-apps.nix { inherit pkgs unstable; })
 // (pkgs.callPackage ./roblox-dev { })
-// (import ./rust-desktop-tools.nix { inherit pkgs; })
+// (import ./rust-desktop-tools.nix { inherit pkgs tailscale; })
 // {
+  inherit tailscale;
   antigravity-cli = unstable.antigravity-cli.overrideAttrs (
     old:
     let

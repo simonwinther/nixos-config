@@ -32,7 +32,7 @@ modules/nixos/base.nix: 25/11/2026
 modules/nixos/default.nix: 28/11/2026
 modules/nixos/desktop.nix: 01/12/2026
 modules/nixos/gaming-mode.nix: 28/11/2026
-modules/nixos/network.nix: 01/12/2026
+modules/nixos/network.nix: 19/12/2026
 modules/nixos/secrets.nix: 18/10/2026
 modules/nixos/storage.nix: 30/10/2026
 modules/nixos/vpn.nix: 14/12/2026
@@ -59,7 +59,7 @@ pkgs/obs-studio.nix: 24/10/2026
 pkgs/opencode.nix: 16/11/2026
 pkgs/project-picker.nix: 28/10/2026
 pkgs/roblox-dev: 16/11/2026
-pkgs/rust-desktop-tools.nix: 17/11/2026
+pkgs/rust-desktop-tools.nix: 19/12/2026
 pkgs/slicer3d.nix: 25/11/2026
 pkgs/tmux: 18/10/2026
 pkgs/uipro: 18/10/2026

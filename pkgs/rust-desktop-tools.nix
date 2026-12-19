@@ -1,4 +1,4 @@
-{ pkgs }:
+{ pkgs, tailscale }:
 let
   inherit (pkgs) lib;
   dots = ../dotfiles;
@@ -109,7 +109,7 @@ in
   ];
   formula-plot = wrapped "formula-plot-1.0.0" plot "plot-native" [ ];
   iphone-transfer = wrapped "iphone-transfer-1.0.0" iphone "iphone-transfer-native" [
-    pkgs.tailscale
+    tailscale
     pkgs.zenity
     pkgs.nautilus
     pkgs.file
