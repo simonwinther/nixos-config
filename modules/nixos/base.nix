@@ -174,6 +174,9 @@
   '';
   systemd.services.desktop-power-profile = lib.mkIf config.workstation.laptop {
     description = "Select the power profile for the current power source";
+    # The daemon starts after multi-user.target. Ordering this oneshot before
+    # that target creates a cycle when powerprofilesctl activates the daemon.
+    wants = [ "power-profiles-daemon.service" ];
     after = [ "power-profiles-daemon.service" ];
     path = [
       pkgs.power-profiles-daemon
@@ -188,6 +191,6 @@
         powerprofilesctl set balanced
       fi
     '';
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = [ "graphical.target" ];
   };
 }
