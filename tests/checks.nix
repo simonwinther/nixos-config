@@ -441,10 +441,16 @@
   desktop-behavior =
     pkgs.runCommand "desktop-behavior"
       {
+        # Supply the packaged helpers so the fixtures never build inside the sandbox.
+        SLICER3D_CLEANUP = "${packages.slicer3d.cleanup}/bin/slicer3d-cleanup";
+        SLICER3D_LAUNCHER = packages.slicer3d.launcher;
+        DESKTOP_SEARCH_TEST_BINARY = "${packages.desktop-search}/bin/desktop-search";
         nativeBuildInputs = [
           (pkgs.python3.withPackages (python: [ python.pyte ]))
           packages.project-picker-tui
           packages.desktop-transcode
+          (pkgs.lib.getBin packages.hyprspace.compositor)
+          pkgs.fd
           pkgs.nodejs
           pkgs.matugen
           pkgs.bash
@@ -464,8 +470,9 @@
         patchShebangs --build source/dotfiles > /dev/null
         cd source
         export HOME="$TMPDIR/home" PYTHONDONTWRITEBYTECODE=1
+        export XDG_RUNTIME_DIR="$TMPDIR/runtime"
         export HENDRIX_SSH_BINARY=${packages.hendrix-vpn.launcher}/bin/hendrix-ssh
-        mkdir -p "$HOME"
+        mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
         python -m unittest discover -s tests -v
         node --test tests/project-picker.test.mjs dotfiles/chrome/.local/share/browser-extensions/pdf-copy/tests/convert.test.mjs
         mkdir -p "$TMPDIR/tools" "$TMPDIR/media"
