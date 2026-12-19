@@ -195,6 +195,13 @@
     assert !(builtins.hasAttr ".config/obs-studio/basic/scenes/Untitled.json" home.home.file);
     pkgs.runCommand "obs-integration"
       {
+        src = pkgs.lib.fileset.toSource {
+          root = ../.;
+          fileset = pkgs.lib.fileset.unions [
+            ./test_obs.py
+            ../dotfiles/obs
+          ];
+        };
         nativeBuildInputs = [
           pkgs.python3
           pkgs.fontconfig
@@ -205,7 +212,7 @@
       ''
         export HOME="$TMPDIR/home" PYTHONDONTWRITEBYTECODE=1
         mkdir -p "$HOME"
-        python ${../.}/tests/test_obs.py
+        python "$src/tests/test_obs.py"
         test "$(fc-match --format '%{family[0]}' 'URW Bookman:style=Demi')" = 'URW Bookman'
         ${packages.obs-studio}/bin/obs --version
         touch "$out"
@@ -572,6 +579,13 @@
   zsh-startup =
     pkgs.runCommand "zsh-startup"
       {
+        src = pkgs.lib.fileset.toSource {
+          root = ../dotfiles;
+          fileset = pkgs.lib.fileset.unions [
+            ../dotfiles/zsh
+            ../dotfiles/oh-my-posh
+          ];
+        };
         nativeBuildInputs = with pkgs; [
           python3
           zsh
@@ -583,7 +597,7 @@
       }
       ''
         export PYTHONDONTWRITEBYTECODE=1
-        python -m unittest discover -s ${../dotfiles}/zsh/tests -p 'test_*.py'
+        python -m unittest discover -s "$src/zsh/tests" -p 'test_*.py'
         touch "$out"
       '';
   portable-syntax =
