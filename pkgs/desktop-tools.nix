@@ -2,6 +2,7 @@
   lib,
   stdenvNoCC,
   makeWrapper,
+  rustPlatform,
   python3,
   bash,
   coreutils,
@@ -24,6 +25,14 @@
   project-picker-tui,
   desktop-transcode,
 }:
+let
+  media = rustPlatform.buildRustPackage {
+    pname = "desktop-media";
+    version = "1.0.0";
+    src = ../dotfiles/desktop-tools/.local/share/desktop-media;
+    cargoLock.lockFile = ../dotfiles/desktop-tools/.local/share/desktop-media/Cargo.lock;
+  };
+in
 stdenvNoCC.mkDerivation {
   pname = "desktop-tools";
   version = "1.0.0";
@@ -32,7 +41,7 @@ stdenvNoCC.mkDerivation {
   dontBuild = true;
   installPhase = ''
     mkdir -p "$out/share/desktop-tools" "$out/bin"
-    cp desktopctl.py desktopctl-entry.py desktop_process.py bar_config.py bar_catalog.py transcode.sh "$out/share/desktop-tools/"
+    cp desktopctl.py desktopctl-entry.py desktop_process.py bar_config.py bar_catalog.py transcode.sh media-keys.sh "$out/share/desktop-tools/"
     makeWrapper ${project-picker-tui}/bin/project-picker-core "$out/bin/project-picker" \
       --prefix PATH : "${lib.makeBinPath [ project-picker-tui ]}:$out/bin"
     makeWrapper ${project-picker-tui}/bin/project-picker-core "$out/bin/project-picker-host" \
@@ -73,7 +82,8 @@ stdenvNoCC.mkDerivation {
           glib
           dconf
         ]
-      }
+      } \
+      --run "media=${media}/bin/desktop-media-native; source $out/share/desktop-tools/media-keys.sh"
     cp ${../dotfiles/bin/.local/bin/gamer-mode} "$out/share/desktop-tools/gamer-mode.py"
     makeWrapper ${python3}/bin/python3 "$out/bin/gamer-mode" \
       --add-flags "$out/share/desktop-tools/gamer-mode.py" \

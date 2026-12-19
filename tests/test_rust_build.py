@@ -31,6 +31,7 @@ TOOLS = (
     Tool("bin", "plot", ".local/share/plot", ("plot-native",)),
     Tool("chrome", "dictation-volume-duck", ".local/share/dictation-volume-duck", ("dictation-volume-duck-native",)),
     Tool("cluster", "cluster", ".local/share/cluster", ("cluster-native",)),
+    Tool("desktop-tools", "desktop-media", ".local/share/desktop-media", ("desktop-media-native",)),
     Tool("desktop-tools", "desktop-transcode", ".local/share/desktop-transcode", ("desktop-transcode-native",)),
     Tool("desktop-bar", "desktop-bar", ".local/share/desktop-bar", ("desktop-bar",)),
     Tool("desktop-search", "desktop-search", ".local/share/desktop-search", ("desktop-search",)),

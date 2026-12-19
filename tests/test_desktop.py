@@ -478,6 +478,34 @@ class DesktopTests(unittest.TestCase):
         path.unlink()
         self.assertEqual(received, [b"j/" + request.encode()])
 
+    def test_portable_media_dispatch_is_optional_and_limited_to_adjustments(self):
+        launcher = ROOT / "dotfiles/desktop-tools/.local/bin/desktopctl"
+        shell = shutil.which("sh")
+        tools = self.home / "bin"
+        tools.mkdir()
+        env = {"HOME": str(self.home), "XDG_DATA_HOME": str(SCRIPT.parent.parent),
+               "XDG_RUNTIME_DIR": str(self.runtime), "PATH": str(tools)}
+        native = self.home / ".cache/desktop-media/bin/desktop-media-native"
+        native.parent.mkdir(parents=True)
+
+        def fake(path):
+            path.write_text(f"#!{shell}\necho {path.name} \"$@\"\n")
+            path.chmod(0o700)
+
+        def call(*args):
+            return subprocess.check_output([shell, launcher, *args], env=env, text=True).strip()
+
+        fake(tools / "python3")
+        fake(tools / "timeout")
+        self.assertTrue(call("brightness", "display", "+5%").startswith("python3 "))
+        fake(native)
+        for args in [("osd", "--output-volume", "-1"), ("brightness", "keyboard", "cycle"),
+                     ("brightness", "display", "5%-")]:
+            self.assertEqual(call(*args), "desktop-media-native " + " ".join(args))
+        for args in [("osd", "--output-volume", "mute-toggle"), ("brightness", "display", "off"),
+                     ("brightness", "keyboard", "restore"), ("brightness", "display", "+5%", "extra")]:
+            self.assertTrue(call(*args).startswith("python3 "))
+
     def test_osd_targets_the_monitor_reported_by_the_hyprland_socket(self):
         with self.hyprland_socket("activeworkspace", {"id": 1, "monitor": "eDP-1"}), \
                 patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
