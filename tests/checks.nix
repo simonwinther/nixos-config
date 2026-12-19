@@ -499,7 +499,7 @@
         bash dotfiles/desktop-tools/.local/share/desktop-tools/transcode.sh "$TMPDIR/media/input file.png" jpg low
         test -s "$TMPDIR/media/input file-low.jpg"
         test "$before" = "$(sha256sum "$TMPDIR/media/input file.png")"
-        test "$(cat "$TRANSCODE_TEST_CLIPBOARD")" = "file://$TMPDIR/media/input file-low.jpg"
+        printf '%s\r\n' "file://$TMPDIR/media/input%20file-low.jpg" | cmp - "$TRANSCODE_TEST_CLIPBOARD"
         if bash dotfiles/desktop-tools/.local/share/desktop-tools/transcode.sh "$TMPDIR/media/input file.png" jpg low; then
           echo 'Transcode must not replace an existing output' >&2
           exit 1
