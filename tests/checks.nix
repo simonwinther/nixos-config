@@ -54,6 +54,10 @@
           programs = nixPrograms home;
           generated = nixGenerated home;
         in
+        # A change in the pinned Home Manager helper interface should leave the
+        # stock code intact and be visible when testing the new pin.
+        assert pkgs.lib.hasInfix "-home-links.py check " home.home.activation.checkLinkTargets.data;
+        assert pkgs.lib.hasInfix "-home-links.py link " home.home.activation.linkGeneration.data;
         map (
           item:
           let
@@ -93,6 +97,7 @@
         export HOME="$TMPDIR/home" PYTHONDONTWRITEBYTECODE=1
         mkdir -p "$HOME"
         python ${../.}/tests/test_dotfiles.py
+        python ${../.}/tests/test_home_links.py
         python ${../.}/tests/dotfiles-parity.py ${../.} ${expected}
         touch "$out"
       '';

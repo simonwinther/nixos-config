@@ -20,7 +20,7 @@ modules/home/applications.nix: 07/12/2026
 modules/home/credentials.nix: 24/11/2026
 modules/home/default.nix: 12/12/2026
 modules/home/desktop-ring.nix: 22/10/2026
-modules/home/dotfiles.nix: 09/12/2026
+modules/home/dotfiles.nix: 19/12/2026
 modules/home/editors.nix: unknown
 modules/home/hendrix.nix: 14/12/2026
 modules/home/obs.nix: 17/11/2026
@@ -72,6 +72,7 @@ scripts/audit-parity.py: 18/10/2026
 scripts/benchmark-desktopctl.py: 17/11/2026
 scripts/desktop-bar-dev.py: 02/11/2026
 scripts/gamer-mode-system.py: 28/11/2026
+scripts/home-links.py: 19/12/2026
 scripts/inventory.py: 18/10/2026
 scripts/nh-timed.sh: 16/11/2026
 scripts/nixos-rebuild-desktop.sh: 14/12/2026
