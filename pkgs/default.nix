@@ -42,6 +42,13 @@ in
   );
   slicer3d = pkgs.callPackage ./slicer3d.nix { };
   opencode = pkgs.callPackage ./opencode.nix { };
+  pass = pkgs.pass.overrideAttrs (old: {
+    # Hint both the secret and its timed restoration to clipboard managers.
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/password-store.sh \
+        --replace-fail 'local copy_cmd=( wl-copy )' 'local copy_cmd=( wl-copy --sensitive )'
+    '';
+  });
   desktop-tools = tools;
   desktop-search = search;
   desktop-bar = pkgs.callPackage ./desktop-bar.nix { rustPlatform = unstable.rustPlatform; };

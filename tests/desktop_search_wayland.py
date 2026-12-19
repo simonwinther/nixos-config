@@ -75,7 +75,8 @@ def exercise(context):
 
     # Password manager hints and paused collection must never enter history.
     private = b"synthetic-password-never-store"
-    copy(private, "x-kde-passwordManagerHint")
+    subprocess.run(["wl-copy", "--sensitive"], env=environment, input=private, check=True, timeout=5)
+    assert subprocess.check_output(["wl-paste", "--no-newline"], env=environment, timeout=5) == private
     time.sleep(0.15)
     assert not history("synthetic-password-never-store")
     command("activate", "clipboard", "", "pause")

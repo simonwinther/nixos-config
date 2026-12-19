@@ -1005,8 +1005,7 @@
   {
     "arch": "pass",
     "referenceVersion": "1.7.4-7",
-    "kind": "package",
-    "source": "stable",
+    "kind": "custom",
     "attribute": "pass",
     "group": "applications"
   },
