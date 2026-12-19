@@ -168,9 +168,10 @@ The default history limit is 100 entries, with pinned items protected from
 eviction. OCR stays off and password-manager hints are ignored.
 
 Batch paste waits for copying to succeed and the picker to release focus. It
-checks the original destination before each item, uses Ctrl+Shift+V for terminals
-and Ctrl+V for other apps, and stops if focus changes. If the target changed, the
-item remains copied. Super+V continues to paste normally. Image exports use
+checks the original destination before each item, uses Ctrl+V for Ghostty and
+graphical apps, and uses Ctrl+Shift+V for other recognized terminals. It stops
+if focus changes and leaves the item copied. Super+V remains dedicated to
+pasting images into SSH sessions. Image exports use
 private cache files so history eviction cannot invalidate a file-list copy.
 
 SQLite transactions serialize history changes. Selection order is assigned

@@ -291,7 +291,7 @@ class MenuTests(unittest.TestCase):
         launch.assert_called_once_with(["desktop-bar-native", "--dmenu", "--placeholder", "Literal $HOME; title"])
         remember.assert_not_called()
 
-    def test_clipboard_paste_waits_for_picker_and_uses_terminal_shortcut(self):
+    def test_clipboard_paste_waits_for_picker_and_uses_ghostty_shortcut(self):
         ctl.atomic_write(self.runtime / "clipboard-target.json", '{"address":"0x123"}')
         layers = {"monitor": {"levels": {"3": [{"namespace": "desktop-bar-panel-eDP-1"}]}}}
         replies = [subprocess.CompletedProcess([], 0, json.dumps(layers)),
@@ -301,6 +301,15 @@ class MenuTests(unittest.TestCase):
         with patch.object(ctl, "run", side_effect=replies) as run, patch.object(ctl.time, "sleep") as sleep:
             ctl.clipboard_paste([])
         sleep.assert_called_once_with(0.02)
+        self.assertIn('mods = "CTRL", key = "V"', run.call_args.args[0][-1])
+
+    def test_clipboard_paste_keeps_shift_for_other_terminals(self):
+        ctl.atomic_write(self.runtime / "clipboard-target.json", '{"address":"0x123"}')
+        replies = [subprocess.CompletedProcess([], 0, "{}"),
+                   subprocess.CompletedProcess([], 0, '{"address":"0x123","class":"kitty"}'),
+                   subprocess.CompletedProcess([], 0)]
+        with patch.object(ctl, "run", side_effect=replies) as run:
+            ctl.clipboard_paste([])
         self.assertEqual(run.call_args.args[0], ["hyprctl", "eval", 'hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL SHIFT", key = "V", window = "address:0x123" }))'])
 
     def test_clipboard_paste_uses_ctrl_v_for_gui_and_refuses_changed_focus(self):

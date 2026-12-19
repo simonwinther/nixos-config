@@ -147,6 +147,43 @@ class ThemeWallpaperTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "did not display"):
                 component.apply_wallpaper(["awww", "img", "--transition-type", "any"], "/chosen.png", None, 2)
 
+    def test_output_choice_preserves_default_and_global_choice_clears_overrides(self):
+        ctl = base.ctl
+        first, second = (self.data / name for name in ("first.png", "second.png"))
+        first.touch()
+        second.touch()
+        with patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")), \
+                patch.object(ctl, "apply_wallpaper") as apply:
+            ctl.wallpaper(["set", str(first)])
+            ctl.wallpaper(["set", str(second), "DP-1"])
+            self.assertEqual(apply.call_args.args[2], "DP-1")
+            self.assertEqual(ctl.state()["wallpaper"], str(first))
+            self.assertEqual(ctl.state()["wallpapers"], {"*": str(first), "DP-1": str(second)})
+            self.assertEqual((self.state / "background").resolve(), first)
+            ctl.wallpaper(["set", str(second)])
+            self.assertEqual(ctl.state()["wallpapers"], {"*": str(second)})
+            self.assertEqual((self.state / "background").resolve(), second)
+
+    def test_restore_uses_wildcard_without_overwriting_legacy_or_missing_choices(self):
+        ctl = base.ctl
+        first, second = (self.data / name for name in ("first.png", "second.png"))
+        first.touch()
+        second.touch()
+        ctl.save_state({"wallpaper": str(second), "wallpapers": {
+            "*": str(first), "DP-1": str(second), "DP-2": "/missing.png"}})
+        original = (self.state / "state.json").read_bytes()
+        with patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")) as run, \
+                patch.object(ctl, "apply_wallpaper") as apply:
+            ctl.wallpaper(["restore"])
+            self.assertEqual(apply.call_args.args[1], first)
+            self.assertEqual((self.state / "background").resolve(), first)
+            first.unlink()
+            ctl.wallpaper(["restore"])
+            self.assertEqual(apply.call_count, 1)
+            images = [call.args[0] for call in run.call_args_list if call.args[0][1] == "img"]
+            self.assertEqual(images, [["awww", "img", "--outputs", "DP-1", "--transition-type", "none", second]] * 2)
+        self.assertEqual((self.state / "state.json").read_bytes(), original)
+
     def test_failed_render_does_not_publish_the_new_wallpaper(self):
         image = self.data / "wallpapers/tokyoled/digital-art/background.png"
         with patch.object(base.ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")), \
@@ -155,6 +192,17 @@ class ThemeWallpaperTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "did not display"):
                 base.ctl.wallpaper(["set", str(image)])
             self.assertEqual(base.ctl.state()["wallpaper"], "/previous.png")
+
+    def test_regular_background_file_blocks_render_before_state_changes(self):
+        image = self.data / "wallpapers/tokyoled/digital-art/background.png"
+        base.ctl.save_state({"wallpaper": "/previous.png"})
+        (self.state / "background").write_bytes(b"keep")
+        with patch.object(base.ctl, "run") as run:
+            with self.assertRaisesRegex(ValueError, "Refusing to replace"):
+                base.ctl.wallpaper(["set", str(image)])
+            run.assert_not_called()
+        self.assertEqual((self.state / "background").read_bytes(), b"keep")
+        self.assertEqual(base.ctl.state()["wallpaper"], "/previous.png")
 
 
 if __name__ == "__main__":
