@@ -1,5 +1,6 @@
 # Configuration rules
 
+- Only commit with Simon's explicit approval. This includes the dotfiles submodule and its pointer in this repository.
 - The purpose of this repository is to reproduce Simon’s workstation from Git on both the laptop (`lambda`) and the stationary PC (`desktop`).
 - Treat “install this” as a request to declare the software in a shared NixOS or Home Manager module for both installed hosts. Apply the same default to persistent program settings and services. A one-off local install does not fulfill the request.
 - Scope a requested change to one host only when Simon asks for or agrees to that scope. Declare it in that host’s configuration or profile so rebuilding that machine reproduces it.
