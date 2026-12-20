@@ -161,8 +161,8 @@ in
       pkgs.openssl
       pkgs.zlib
     ];
-    # Home Manager waits for the initial Flatpak downloads. Android Studio alone
-    # can exceed its upstream five-minute activation deadline.
+    # Home Manager waits for the initial Flatpak downloads, which can exceed
+    # its upstream five-minute activation deadline.
     systemd.services.home-manager-simon.serviceConfig.TimeoutStartSec = lib.mkForce "30min";
     # Home links persist across reboots. Relinking an already active generation
     # took ten seconds at every boot while login waited for it.

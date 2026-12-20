@@ -16,7 +16,7 @@ hosts/lambda: 10/12/2026
 lib: 28/10/2026
 modules/home/agent-preferences: 12/12/2026
 modules/home/appearance.nix: 24/11/2026
-modules/home/applications.nix: 07/12/2026
+modules/home/applications.nix: 20/12/2026
 modules/home/credentials.nix: 24/11/2026
 modules/home/default.nix: 12/12/2026
 modules/home/desktop-ring.nix: 22/10/2026
@@ -30,7 +30,7 @@ modules/home/roblox-dev.nix: 16/11/2026
 modules/home/services.nix: 07/12/2026
 modules/nixos/base.nix: 19/12/2026
 modules/nixos/default.nix: 28/11/2026
-modules/nixos/desktop.nix: 01/12/2026
+modules/nixos/desktop.nix: 20/12/2026
 modules/nixos/gaming-mode.nix: 28/11/2026
 modules/nixos/network.nix: 19/12/2026
 modules/nixos/secrets.nix: 18/10/2026

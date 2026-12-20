@@ -7,7 +7,9 @@
   ...
 }:
 let
-  inventory = builtins.fromJSON (builtins.readFile ../../docs/inventory/flatpak.json);
+  inventory = lib.filter (row: row.appId != "com.google.AndroidStudio") (
+    builtins.fromJSON (builtins.readFile ../../docs/inventory/flatpak.json)
+  );
   interface = builtins.fromJSON (
     builtins.readFile ../../dotfiles/desktop-settings/.config/desktop/interface.json
   );
