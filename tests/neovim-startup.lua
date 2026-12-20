@@ -12,18 +12,24 @@ vim.api.nvim_create_autocmd("VimEnter", { once = true, callback = function()
       assert(vim.wait(2000, function() return vim.g.did_very_lazy end), "VeryLazy did not run")
       assert(vim.deep_equal(vim.g.root_spec, { "cwd" }), "Picker roots must follow the working directory")
       require("lazyvim.config").load("keymaps")
+      local cwd = vim.fn.getcwd()
       local file_dir = vim.fn.stdpath("config")
+      assert(file_dir ~= cwd, "Grep test needs distinct file and working directories")
       local buffer = vim.api.nvim_create_buf(false, false)
-      vim.api.nvim_buf_set_name(buffer, file_dir .. "/grep-test.lua")
       local original_grep = Snacks.picker.grep
       local grep_options
       Snacks.picker.grep = function(options) grep_options = options end
-      for _, key in ipairs({ "/", "sg" }) do
+      local function check_grep(key, expected_dir)
         local mapping = vim.fn.maparg((vim.g.mapleader or "\\") .. key, "n", false, true)
         grep_options = nil
         vim.api.nvim_buf_call(buffer, mapping.callback)
-        assert(grep_options and grep_options.cwd == file_dir, "Grep must search the current file's directory: " .. key)
+        assert(grep_options and grep_options.cwd == expected_dir, "Expected <leader>" .. key .. " to grep " .. expected_dir)
       end
+      check_grep("sG", cwd)
+      vim.api.nvim_buf_set_name(buffer, file_dir .. "/grep-test.lua")
+      check_grep("sg", cwd)
+      check_grep("/", cwd)
+      check_grep("sG", file_dir)
       Snacks.picker.grep = original_grep
       vim.api.nvim_buf_delete(buffer, {})
       require("lazy").load({ plugins = { "LuaSnip", "blink.cmp", "nvim-treesitter" } })
