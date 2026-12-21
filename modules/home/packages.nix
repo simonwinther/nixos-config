@@ -14,6 +14,15 @@ let
     system = pkgs.stdenv.hostPlatform.system;
     config.allowUnfree = true;
   };
+  claudeCode = unstable.claude-code.override {
+    manifest = {
+      version = "2.1.354";
+      platforms.linux-x64 = {
+        binary = "claude.zst";
+        checksum = "0c55b4b22dc71e21a9083c3850a413c9659d820ef7fd56dd3faaacd463317b3b";
+      };
+    };
+  };
   # Keep the app and its bundled Codex runtime together while Nixpkgs catches up.
   chatgpt = (agentPackages.chatgpt.override { codex = null; }).overrideAttrs (old: {
     passthru = old.passthru // {
@@ -229,7 +238,7 @@ in
         rustfmt
         clippy
         rust-analyzer
-        claude-code
+        claudeCode
         github-copilot-cli
         ghui
         pi-coding-agent
