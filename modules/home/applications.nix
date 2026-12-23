@@ -20,11 +20,17 @@ in
 {
   imports = [ inputs.nix-flatpak.homeManagerModules.nix-flatpak ];
   # The picker cannot refresh without its sync extension. Load the declared
-  # source on every browser start instead of relying on manual profile setup.
+  # sources on every browser start instead of relying on manual profile setup.
+  # Chromium honors only one --load-extension flag, so join the directories.
   programs.chromium = {
     enable = true;
     commandLineArgs = [
-      "--load-extension=${../../dotfiles/chrome/.local/share/browser-extensions/project-picker}"
+      "--load-extension=${
+        lib.concatMapStringsSep "," (name: "${../../dotfiles/chrome/.local/share/browser-extensions + "/${name}"}") [
+          "project-picker"
+          "chatgpt-scroll-lock"
+        ]
+      }"
     ];
   };
   # Adwaita is also the reference laptop's default XCursor theme.
