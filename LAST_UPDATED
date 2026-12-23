@@ -15,7 +15,7 @@ hosts/desktop: 24/11/2026
 hosts/lambda: 10/12/2026
 lib: 28/10/2026
 modules/home/agent-preferences: 12/12/2026
-modules/home/appearance.nix: 24/11/2026
+modules/home/appearance.nix: 19/12/2026
 modules/home/applications.nix: 20/12/2026
 modules/home/credentials.nix: 24/11/2026
 modules/home/default.nix: 12/12/2026
