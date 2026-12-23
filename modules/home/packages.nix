@@ -27,10 +27,10 @@ let
   chatgpt = (agentPackages.chatgpt.override { codex = null; }).overrideAttrs (old: {
     passthru = old.passthru // {
       source = rec {
-        version = "26.1209.32027";
+        version = "26.1218.51550";
         src = {
           url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_${version}_amd64.deb";
-          hash = "sha256-g11ucJ+moXHLZvdMSyBMCAUFOdydc5Y/MM2eHLT3U2E=";
+          hash = "sha256-yyNjmfhOfHH1UHvzxfG+vtXh0j5pyUH/0zaJmgBEQgE=";
         };
       };
     };
