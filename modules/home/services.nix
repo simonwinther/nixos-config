@@ -224,8 +224,16 @@ in
         TimeoutStartSec = "1min";
       };
     };
+    # Don't retry a broken configuration every two seconds for the entire session.
     breakd = lib.mkIf (profile != "live" && profile != "recovery") (
-      service "Break reminders and posture coaching" "${packages.breakd}/bin/breakd daemon"
+      lib.recursiveUpdate
+        (service "Break reminders and posture coaching" "${packages.breakd}/bin/breakd daemon")
+        {
+          Unit = {
+            StartLimitIntervalSec = 30;
+            StartLimitBurst = 5;
+          };
+        }
     );
     canvas-mcp = lib.mkIf (profile != "live" && profile != "recovery") {
       Unit = {

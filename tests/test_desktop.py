@@ -45,6 +45,49 @@ class DesktopTests(unittest.TestCase):
         ctl.prepare_break_reminders()
         self.assertEqual(target.read_text(), source)
 
+    def test_bad_break_preferences_keep_session_and_browser_integration_available(self):
+        target = self.config / "breakd/config.toml"
+        target.parent.mkdir()
+        (self.config / "desktop/native-host.json").write_text('{"name":"audio","type":"stdio"}')
+        for raw in (b'[coop]\nroom_token = "private-value', b'coop = "private-value"', b'\xff',
+                    b'[coop]\nmode = "host"\nroom_token = false\n'):
+            with self.subTest(raw=raw):
+                target.write_bytes(raw)
+                manifest = self.config / "chromium/NativeMessagingHosts/audio.json"
+                manifest.unlink(missing_ok=True)
+                with patch.object(ctl, "prepare_theme"), patch.object(shutil, "which", return_value=None), \
+                        patch.object(ctl, "run", return_value=subprocess.CompletedProcess([], 0, "")) as run, \
+                        contextlib.redirect_stderr(io.StringIO()) as errors:
+                    self.assertEqual(ctl.main(["session", "start"]), 0)
+                run.assert_any_call(["systemctl", "--user", "start", "desktop-session.target"], check=False)
+                self.assertTrue(manifest.is_file())
+                self.assertEqual(target.read_bytes(), raw)
+                self.assertIn("breakd/config.toml", errors.getvalue())
+                self.assertNotIn("private-value", errors.getvalue())
+
+    def test_unreadable_break_preferences_do_not_fail_preparation(self):
+        target = self.config / "breakd/config.toml"
+        target.parent.mkdir()
+        target.write_text('[coop]\nmode = "off"\n')
+        with patch.object(ctl, "prepare_theme", return_value=(None, {}, False)), \
+                patch.object(ctl, "apply_appearance"), patch.object(ctl, "seed_application_preferences"), \
+                patch.object(Path, "read_text", side_effect=PermissionError("private-value")), \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(ctl.main(["prepare"]), 0)
+        self.assertIn("breakd/config.toml", errors.getvalue())
+        self.assertNotIn("private-value", errors.getvalue())
+
+    def test_missing_break_preferences_are_seeded_once(self):
+        defaults = self.config / "breakd/default.toml"
+        defaults.parent.mkdir()
+        defaults.write_text('[coop]\nmode = "off"\n')
+        ctl.prepare_break_reminders()
+        target = defaults.with_name("config.toml")
+        self.assertEqual(target.read_bytes(), defaults.read_bytes())
+        target.write_text('[coop]\nmode = "off"\n# customized\n')
+        ctl.prepare_break_reminders()
+        self.assertIn("# customized", target.read_text())
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.home = Path(self.temp.name)

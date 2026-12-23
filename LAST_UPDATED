@@ -27,7 +27,7 @@ modules/home/obs.nix: 17/11/2026
 modules/home/packages.nix: 21/12/2026
 modules/home/rebuild.nix: 14/12/2026
 modules/home/roblox-dev.nix: 16/11/2026
-modules/home/services.nix: 07/12/2026
+modules/home/services.nix: 19/12/2026
 modules/nixos/base.nix: 19/12/2026
 modules/nixos/default.nix: 28/11/2026
 modules/nixos/desktop.nix: 20/12/2026
