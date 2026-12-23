@@ -104,8 +104,7 @@ check_pinned() {
 }
 
 build_record() {
-  source_revision
-  printf 'System: %s\n' "$closure"
+  printf '%s\nSystem: %s\n' "$1" "$2"
 }
 
 main() {
@@ -154,8 +153,8 @@ main() {
   fi
 
   check_pinned
-  revision=$(source_revision)
   if [[ "$operation" == build || "$operation" == update ]]; then
+    revision=$(source_revision)
     nix build "$repo#nixosConfigurations.$target.config.system.build.toplevel" \
       --no-update-lock-file --no-write-lock-file \
       --out-link "$result" --max-jobs 1 --cores 4
@@ -166,7 +165,8 @@ main() {
       return 1
     fi
     closure=$(readlink -e -- "$result")
-    build_record > "$record"
+    # A concurrent commit after verification must not relabel this closure.
+    build_record "$revision" "$closure" > "$record"
     echo "Built system: $closure"
     if [[ "$operation" == build ]]; then
       echo 'To apply this build separately: nixos-rebuild-desktop activate'
@@ -178,7 +178,8 @@ main() {
     return 1
   fi
   closure=$(readlink -e -- "$result")
-  if [[ $(cat "$record") != "$(build_record)" ]]; then
+  revision=$(source_revision)
+  if [[ $(cat "$record") != "$(build_record "$revision" "$closure")" ]]; then
     echo 'Source revisions or build output differ from the recorded build. Build again before activation.' >&2
     return 1
   fi

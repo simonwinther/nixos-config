@@ -75,7 +75,7 @@ scripts/gamer-mode-system.py: 28/11/2026
 scripts/home-links.py: 19/12/2026
 scripts/inventory.py: 18/10/2026
 scripts/nh-timed.sh: 16/11/2026
-scripts/nixos-rebuild-desktop.sh: 14/12/2026
+scripts/nixos-rebuild-desktop.sh: 19/12/2026
 scripts/render-user-units.py: 17/11/2026
 scripts/stow-portable: 28/10/2026
 scripts/verify-target.py: 18/10/2026
