@@ -10,6 +10,20 @@ Bluetooth, or desktop policy daemon is installed.
 - **Super + R**: open the universal ring on the monitor under the pointer. Press
   again to dismiss. Root categories: Displays, Audio Output, Microphone,
   Bluetooth, Volume Controls, System.
+- **Displays → Arrange** opens a preview of the connected screens. Click
+  **Identify** to show each number on its physical screen for two seconds.
+  Drag a tile to snap it to another screen's edge. Drop one tile over the
+  center of another of the same logical size to swap their positions.
+  The selected tile shows the model, connector, resolution and refresh rate.
+  **Reset** undoes the preview edits and **Cancel** returns to the ring.
+  **Apply** saves the positions for this set of screens. Every screen must
+  be reachable along shared edges. A corner alone does not count.
+- **Displays → Forget layout** clears a custom arrangement. A matching fixed
+  profile or the usual two-screen laptop layout takes effect again. Without
+  either, the current positions remain until the compositor changes them.
+- **Displays → Laptop Position** places the laptop to the left, right or
+  below the external row. For two monitors to the left of the laptop,
+  choose **Right**. Choosing a preset replaces a custom arrangement.
 - **System → Sleep**: lock the session, then suspend to RAM. Waking requires the
   account password. The action checks logind's current capability and requires
   the running Hypridle service's sleep inhibitor; it refuses an unprotected
@@ -91,12 +105,19 @@ an arbitrary different display on the same port to inherit its profile.
   sector borders, accent selection arc and deep backdrop keep labels readable
   over desktop content. Animation callbacks stop once opening / hover transitions finish.
 
-A laptop with one internal panel and one external display offers Left / Right /
-Below. Geometry accounts for transform and scale, centers the touching edges,
-and restores the last selection for that particular hardware set. A single
-internal panel retains the configured laptop scale (1.2 for lambda). Additional
-complex arrangements can use explicit fixed profiles. Unknown external screens
-use their advertised current / preferred mode. No location services are used.
+A laptop with one internal panel and one or more external displays offers
+Left / Right / Below unless a fixed profile matches. One external screen
+defaults to Below. A new setup with multiple external screens keeps the
+existing placement until a layout is chosen. Presets keep the external
+screens in left-to-right order, account for rotation and scale, and center
+the panel relative to the row. The laptop alone uses its configured scale
+(1.2 for lambda).
+
+Arrange works on laptops and stationary PCs with at least two active,
+uniquely identifiable screens. Saved positions follow the monitors across
+port changes. They override positions in a fixed profile while preserving
+its modes, rotations and scales. If a screen's logical size changes, open
+Arrange again to save a new layout. No location services are used.
 
 ## Cursor consistency
 
@@ -118,7 +139,7 @@ profile wins over a generic model profile; equal matches are rejected. Two
 indistinguishable serialless monitors preserve their current arrangement and
 cannot overwrite another setup's saved position. Add unique EDIDs if available.
 
-Unknown active displays retain their working settings. Disabled connected
+Unknown active displays without a saved layout retain their working settings. Disabled connected
 outputs are re-enabled to the right with an advertised mode. Every planned mode,
 transform and scale is validated before any write. The manager never emits a
 disable rule, so it cannot intentionally turn every connected screen off.
