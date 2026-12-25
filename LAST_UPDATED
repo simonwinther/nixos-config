@@ -8,7 +8,7 @@
 .gitmodules: 24/10/2026
 AGENTS.md: 20/12/2026
 README.md: 14/12/2026
-docs: 24/12/2026
+docs: 26/12/2026
 flake.lock: 14/12/2026
 flake.nix: 13/12/2026
 hosts/desktop: 24/11/2026
@@ -19,7 +19,7 @@ modules/home/appearance.nix: 19/12/2026
 modules/home/applications.nix: 23/12/2026
 modules/home/credentials.nix: 24/11/2026
 modules/home/default.nix: 12/12/2026
-modules/home/desktop-ring.nix: 22/10/2026
+modules/home/desktop-ring.nix: 25/12/2026
 modules/home/dotfiles.nix: 19/12/2026
 modules/home/editors.nix: unknown
 modules/home/hendrix.nix: 14/12/2026
@@ -40,9 +40,9 @@ pkgs/background-grid.nix: 18/10/2026
 pkgs/breakd: 19/12/2026
 pkgs/canvas-mcp: 18/10/2026
 pkgs/clipboard-picker.nix: unknown
-pkgs/default.nix: 19/12/2026
+pkgs/default.nix: 25/12/2026
 pkgs/desktop-bar.nix: 17/11/2026
-pkgs/desktop-ring.nix: 17/11/2026
+pkgs/desktop-ring.nix: 25/12/2026
 pkgs/desktop-search.nix: 17/11/2026
 pkgs/desktop-tools.nix: 19/12/2026
 pkgs/desktop-transcode.nix: 28/10/2026
@@ -57,6 +57,7 @@ pkgs/neovim: 17/11/2026
 pkgs/obs-font.nix: 24/10/2026
 pkgs/obs-studio.nix: 24/10/2026
 pkgs/opencode.nix: 16/11/2026
+pkgs/package-index: 25/12/2026
 pkgs/project-picker.nix: 28/10/2026
 pkgs/roblox-dev: 16/11/2026
 pkgs/rust-desktop-tools.nix: 19/12/2026
@@ -80,4 +81,4 @@ scripts/render-user-units.py: 17/11/2026
 scripts/stow-portable: 28/10/2026
 scripts/verify-target.py: 18/10/2026
 secrets: 22/10/2026
-tests: 20/12/2026
+tests: 25/12/2026

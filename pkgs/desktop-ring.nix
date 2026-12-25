@@ -3,6 +3,8 @@
   rustPlatform,
   pkg-config,
   wrapGAppsHook4,
+  installShellFiles,
+  git,
   gtk4,
   gtk4-layer-shell,
   pulseaudio,
@@ -19,6 +21,7 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [
     pkg-config
     wrapGAppsHook4
+    installShellFiles
   ];
   buildInputs = [
     gtk4
@@ -27,14 +30,17 @@ rustPlatform.buildRustPackage {
   ];
   nativeCheckInputs = [
     dbus
+    git
     pulseaudio
   ];
   preCheck = "export TMPDIR=/tmp";
   cargoTestFlags = [ "--all-targets" ];
-  # One compiled GApps wrapper also carries the PATH used for systemctl and notify-send.
+  postInstall = "installShellCompletion --zsh completions/_desktop-ring";
+  # One compiled GApps wrapper also carries the PATH used for systemctl, notify-send and git.
   preFixup = ''
     gappsWrapperArgs+=(--prefix PATH : ${
       lib.makeBinPath [
+        git
         systemd
         libnotify
       ]

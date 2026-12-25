@@ -233,9 +233,30 @@
     assert live.home.pointerCursor.name == "Adwaita";
     assert live.home.pointerCursor.size == 24;
     assert !(builtins.hasAttr "desktop-monitor-watch" live.systemd.user.services);
+    assert builtins.elem "desktop-session.target"
+      live.systemd.user.services.desktop-ring-menu.Install.WantedBy;
+    assert !(pkgs.lib.hasInfix "/nix/store" laptop.xdg.configFile."desktop/ring-bindings.lua".text);
     pkgs.runCommand "ring-integration" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+      # The ring does not start with a configuration that it does not understand.
+      for config in ${live.xdg.configFile."desktop/ring.json".source} ${
+        laptop.xdg.configFile."desktop/ring.json".source
+      }; do
+        DESKTOP_RING_CONFIG=$config ${packages.desktop-ring}/bin/desktop-ring config > effective.json
+      done
       python - <<'PYTEST'
       import json
+      from pathlib import Path
+      laptop = json.load(open("effective.json"))["nix"]
+      assert laptop["flake"] == "${laptop.desktop.rebuild.repository}"
+      assert [way["label"] for way in laptop["rebuild"]] == ["Switch", "Test", "Boot", "Build only", "Update"]
+      lines = [line.split("\t") for line in Path(laptop["packages"]).read_text().splitlines()]
+      assert len(lines) > 20000 and all(len(line) == 4 for line in lines)
+      packages = {name: facts for name, *facts in lines}
+      for name in ["hello", "git", "ripgrep", "firefox", "linuxPackages", "cbonsai"]:
+          assert (name in packages) == (name != "linuxPackages"), name
+      assert all(packages["hello"])
+      # One is read from its file, the other has to be evaluated.
+      assert packages["ripgrep"][1] == "rg" and packages["neovim"][1] == "nvim"
       config = json.load(open("${live.xdg.configFile."desktop/ring.json".source}"))
       assert config["monitors"] and config["audio"] and config["bluetooth"] and config["power"]
       assert config["laptop"] is False

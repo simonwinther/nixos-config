@@ -71,6 +71,7 @@ in
   };
   project-picker-tui = projectPicker;
   desktop-ring = pkgs.callPackage ./desktop-ring.nix { rustPlatform = unstable.rustPlatform; };
+  package-index = pkgs.callPackage ./package-index { inherit (inputs) nixpkgs; };
   uipro = pkgs.callPackage ./uipro { };
   build-times = (inputs.build-times.overlays.default pkgs pkgs).build-times;
   ferry = pkgs.callPackage ./ferry.nix { source = inputs.ferry; };
