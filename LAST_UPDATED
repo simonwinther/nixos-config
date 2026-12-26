@@ -71,7 +71,7 @@ profiles/recovery.nix: 18/10/2026
 profiles/workstation.nix: 18/10/2026
 scripts/audit-parity.py: 18/10/2026
 scripts/benchmark-desktopctl.py: 17/11/2026
-scripts/desktop-bar-dev.py: 02/11/2026
+scripts/desktop-bar-dev.py: 26/12/2026
 scripts/gamer-mode-system.py: 28/11/2026
 scripts/home-links.py: 19/12/2026
 scripts/inventory.py: 18/10/2026
