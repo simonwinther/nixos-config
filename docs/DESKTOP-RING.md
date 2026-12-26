@@ -5,6 +5,9 @@ The daemon owns monitor layouts; a separate GTK4 + gtk4-layer-shell process rend
 an actual annular pie menu from a generic, recursive menu model. No extra audio,
 Bluetooth, or desktop policy daemon is installed.
 
+How the ring looks, moves and talks, and how to carry that over to other tools, is in
+[dotfiles/desktop-ring/README.md](../dotfiles/desktop-ring/README.md).
+
 ## Everyday use
 
 - **Super + R**: open the ring at the pointer. Press again, or click outside, to
@@ -204,8 +207,8 @@ an arbitrary different display on the same port to inherit its profile.
   from `~/.local/state/desktop/theme/colors.toml`. Set
   `settings.theme.follow_desktop_palette = false` to use declarative
   background / foreground / accent / danger colors instead. The palette's `color1`
-  marks failures and confirmations. All icons are drawn outlines, so `icon_font` is
-  accepted for existing configurations but no longer used.
+  marks failures and confirmations. Built-in icons are drawn outlines, and `icon_font`
+  draws the icons of own entries that are given as a glyph.
   Text font (`font`), logical radius and animation duration remain declarative.
   Defaults use Adwaita Sans, a 214-pixel radius and 140 ms transitions; 0 turns
   motion off. Hyprland blurs what is behind the ring through a layer rule in
