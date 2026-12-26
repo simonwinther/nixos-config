@@ -45,6 +45,7 @@ def main():
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--keyboard-only", action="store_true", help="Check Vim navigation, contextual help and dashboard shortcut")
     parser.add_argument("--compact-only", action="store_true", help="Check compact notch status targets and workspace zero")
+    parser.add_argument("--outputs-only", action="store_true", help="Check bars, focused menus and hotplugging on three outputs")
     parser.add_argument("--profile-only", action="store_true", help="Measure idle notch and panel redraws")
     parser.add_argument("--check-idle", action="store_true", help="Check that hidden metrics leave static views idle")
     parser.add_argument("--morph-state-only", action="store_true", help="Check workspace updates while opening and closing")
@@ -270,9 +271,7 @@ def main():
                         elif message.startswith(b"workspace "):
                             selection = json.loads(message.split(b" ", 1)[1])
                             assert selection["space"] == "fixture-space"
-                            assert selection["workspace"] in [
-                                str(n) for n in range(1, 11)
-                            ] + ["e+1", "e-1"]
+                            assert re.fullmatch(r"[1-9]\d*|[em][+-]1", selection["workspace"])
                             control(
                                 "eval",
                                 "hl.dispatch(hl.dsp.focus({ monitor = "
@@ -338,9 +337,9 @@ def main():
         screen_height = round(output["height"] / output["scale"])
         control("dismissnotify", "-1")
         settings = {
-            "style": "native-motion" if args.compact_only or args.keyboard_only or args.search_binary or args.profile_only or args.morph_state_only or args.bus_load_only or args.network_recovery_only or args.media_recovery_only or args.delayed_session_bus or args.cover_recovery_only else "native-clean",
+            "style": "native-motion" if args.compact_only or args.outputs_only or args.keyboard_only or args.search_binary or args.profile_only or args.morph_state_only or args.bus_load_only or args.network_recovery_only or args.media_recovery_only or args.delayed_session_bus or args.cover_recovery_only else "native-clean",
             "scale": 1.0,
-            "outputs": {"full": [monitor], "minimal": []},
+            "outputs": {"full": ["*"] if args.outputs_only else [monitor], "minimal": []},
         }
         theme = runtime / "desktop/bar-theme.json"
         theme.parent.mkdir()
@@ -506,6 +505,17 @@ def main():
                     move(screen_width / 2 + 500, screen_height / 2)
                     wait_for(no_backdrop)
             print("Compact status gaps, full-height targets and workspace zero passed")
+            return
+
+        if args.outputs_only:
+            assert args.hyprspace, "Output acceptance requires the workspace namespace fixture"
+            from types import SimpleNamespace
+            from desktop_bar_outputs import exercise
+            print(json.dumps(exercise(SimpleNamespace(
+                root=root, binary=args.binary.resolve(), bar=bar, pid=pid, monitor=monitor,
+                send=send, panel=panel, capture=capture, control=control,
+                wait_for=wait_for, start=start, memory=lambda: memory(pid),
+            ))))
             return
 
         if args.keyboard_only:
