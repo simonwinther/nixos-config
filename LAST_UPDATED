@@ -51,7 +51,7 @@ pkgs/editor-extensions: 09/12/2026
 pkgs/extra-apps.nix: 17/11/2026
 pkgs/ferry.nix: 25/10/2026
 pkgs/file-picker.nix: 09/12/2026
-pkgs/hyprspace: 22/11/2026
+pkgs/hyprspace: 26/12/2026
 pkgs/mako: 25/11/2026
 pkgs/neovim: 17/11/2026
 pkgs/obs-font.nix: 24/10/2026

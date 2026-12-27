@@ -69,14 +69,14 @@ def exercise(context):
     order = [first, second, third]
     wait_for(lambda: bars() == set(order))
 
-    # A new output receives the next unused workspace, often above ten.
-    for name, numbers in ((second, (13, 15)), (third, (14,))):
+    # Each output shows its own workspaces.
+    for name, numbers in ((second, (3, 4)), (third, (6,))):
         for number in numbers:
             control("eval", f'hl.workspace_rule({{workspace="{number}",monitor={json.dumps(name)},persistent=true}})')
         focus(name)
         dispatch(workspace=str(numbers[0]))
-    wait_for(lambda: shown(second, [13, 15]))
-    wait_for(lambda: shown(third, [14]))
+    wait_for(lambda: shown(second, [3, 4]))
+    wait_for(lambda: shown(third, [6]))
     time.sleep(0.4)
     for name in order:
         context.capture("outputs-resting-" + name, name)
@@ -84,14 +84,14 @@ def exercise(context):
     # Scrolling a strip cycles through its own workspaces only.
     strip_left = (WIDTH - (182 + 2 * 22)) / 2 + 18
     move(second, strip_left + 11, 16)
-    for expected in (15, 13):
+    for expected in (4, 3):
         context.send("axis 0 15 1 0")
         wait_for(lambda: workspace(second) == expected)
         time.sleep(0.2)
-    assert workspace(first) in (1, 5, 10) and workspace(third) == 14
+    assert workspace(first) in (1, 5, 10) and workspace(third) == 6
     move(second, strip_left + 22 + 11, 16)
     click()
-    wait_for(lambda: workspace(second) == 15)
+    wait_for(lambda: workspace(second) == 4)
     move(second, WIDTH / 2, HEIGHT / 2)
 
     # Each shortcut opens on the focused output.

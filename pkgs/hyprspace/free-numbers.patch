@@ -1,0 +1,66 @@
+--- a/src/SpaceModel.hpp
++++ b/src/SpaceModel.hpp
+@@ -312,6 +312,30 @@ namespace hyprspace::spaces {
+             return firstFree(used);
+         }
+ 
++        // Number keys open workspaces 1 to 10. One past them takes the lowest
++        // number that is not `taken`. Closed workspaces stay remembered but hold
++        // no windows, so its previous holder gets the old number in exchange.
++        template <typename Taken> bool bringWithinKeys(SSpaceWorkspace& item, Taken&& taken) {
++            if (item.special || item.number <= 10)
++                return false;
++            for (int64_t number = 1; number <= 10; ++number) {
++                auto* const holder = local(item.space, number);
++                if (holder && (taken(*holder) || !generatedNumericName(holder->name)))
++                    continue;
++                const auto old = std::exchange(item.number, number);
++                if (holder) {
++                    holder->number = old;
++                    holder->name.clear();
++                }
++                if (item.name == std::to_string(old))
++                    assignAlias(item, std::to_string(number));
++                if (holder)
++                    assignAlias(*holder, std::to_string(old));
++                return true;
++            }
++            return false;
++        }
++
+         std::optional<std::string> addWorkspace(std::string_view owner, int64_t number, std::string name, bool special, int64_t nativeId = 0, std::string nativeName = {},
+                                                 std::string monitor = {}, std::string* error = nullptr) {
+             if (!space(owner))
+--- a/src/Spaces.cpp
++++ b/src/Spaces.cpp
+@@ -137,7 +137,30 @@ namespace hyprspace::spaces {
+                 HyprlandAPI::addNotification(PHANDLE, HS_LOG_PREFIX + message, problem ? CHyprColor{1.0, 0.35, 0.2, 1.0} : CHyprColor{0.54, 0.71, 0.98, 1.0}, 10000);
+         }
+ 
++        // Runs before every save, so it covers each way to open, move or merge
++        // workspaces. Only labels change: windows and layouts stay in place.
++        void bringOpenWithinKeys() {
++            if (!model || nativeDefault())
++                return;
++            const auto open = [](const SSpaceWorkspace& item) {
++                const auto found = natives.find(item.id);
++                return found != natives.end() && valid(found->second.lock());
++            };
++            // Connected outputs keep the numbers they will return to, unless
++            // nothing else is free.
++            std::set<std::string> remembered;
++            for (const auto& monitor : monitors())
++                for (const auto& space : model->spaces)
++                    if (const auto selected = model->selection(space.id, monitorKey(monitor)))
++                        remembered.insert(selected->id);
++            const auto taken = [&](const SSpaceWorkspace& item) { return open(item) || remembered.contains(item.id); };
++            for (auto& item : model->workspaces)
++                if (open(item) && (model->bringWithinKeys(item, taken) || model->bringWithinKeys(item, open)))
++                    invalidate();
++        }
++
+         void persist() {
++            bringOpenWithinKeys();
+             if (store && model) {
+                 // An invalid model would only fail inside the worker. Report
+                 // the first failure of a run of them instead of losing every
