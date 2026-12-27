@@ -1,6 +1,7 @@
 """Keyboard acceptance through real input in the bar's private compositor."""
 import json
 from pathlib import Path
+import subprocess
 import time
 
 
@@ -21,6 +22,25 @@ def exercise(context):
 
     def dashboard():
         chord([125, 29], 32)  # Super+Ctrl+D
+
+    # Place the caret between b and x, then fix the typo without losing def.
+    picker = context.start(
+        [str(context.binary), "--dmenu", "--inputonly", "--query", "abxdef"],
+        "edit-input", stdout=subprocess.PIPE, text=True,
+    )
+    context.wait_for(lambda: context.settled_height(156))
+    x = context.width // 2 - 240 + 50 + 16
+    before = context.pixel("WAYLAND-1", x, 22)
+    context.move(x, 29)
+    context.send("272 1")
+    context.send("272 0")
+    context.wait_for(lambda: context.pixel("WAYLAND-1", x, 22) != before)
+    context.capture("input-caret")
+    tap(111)  # Delete
+    tap(46)   # c
+    tap(28)   # Enter
+    assert picker.communicate(timeout=3)[0].rstrip("\n") == "abcdef"
+    context.wait_for(context.no_backdrop)
 
     # Exercise the shipped clipboard shortcut in both styles.
     source = Path(__file__).resolve().parent.parent / "dotfiles/hypr/.config/hypr/defaults/bindings/clipboard.lua"
