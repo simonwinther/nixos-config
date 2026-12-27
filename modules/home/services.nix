@@ -234,6 +234,8 @@ in
       lib.recursiveUpdate
         (service "Break reminders and posture coaching" "${packages.breakd}/bin/breakd daemon")
         {
+          # Start on demand with systemctl --user start breakd.
+          Install.WantedBy = [ ];
           Unit = {
             StartLimitIntervalSec = 30;
             StartLimitBurst = 5;
