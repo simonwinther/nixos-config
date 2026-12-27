@@ -19,8 +19,9 @@ shows 1–9 and 0; Wi-Fi uses an icon with connection details in the tooltip. Mo
 keeps menus attached to the notch.
 
 Launcher prefixes: `/` modes, `.` files, `:` symbols, `=` calculator, `@` web,
-`>` commands, `$` clipboard and `gh ` repositories. Unicode and tasks are also
-available from modes. Ctrl+O opens the selected item's actions and provider
+`>` commands, `$` clipboard, `gh ` repositories and `plot ` graphs. Unicode and tasks
+are also available from modes. `plot sin(x)/x` draws while you type, and Enter opens the
+graph in [Plot](../dotfiles/plot/README.md). Ctrl+O opens the selected item's actions and provider
 controls; Ctrl+Y activates while keeping the picker open. Selection dialogs used
 by command-line tools also render here. With the bar stopped or hidden, a
 transient native process opens only the requested menu and exits on dismissal.

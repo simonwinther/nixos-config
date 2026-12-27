@@ -6,18 +6,12 @@ let
     {
       pname,
       src,
-      gui ? false,
       checkInputs ? [ ],
     }:
     pkgs.rustPlatform.buildRustPackage {
       inherit pname src;
       version = "1.0.0";
       cargoLock.lockFile = src + "/Cargo.lock";
-      nativeBuildInputs = lib.optionals gui [
-        pkgs.pkg-config
-        pkgs.wrapGAppsHook4
-      ];
-      buildInputs = lib.optionals gui [ pkgs.gtk4 ];
       nativeCheckInputs = [
         pkgs.bash
         pkgs.coreutils
@@ -74,11 +68,6 @@ let
     pname = "dictation-volume-duck";
     src = dots + "/chrome/.local/share/dictation-volume-duck";
   };
-  plot = native {
-    pname = "formula-plot";
-    src = dots + "/bin/.local/share/plot";
-    gui = true;
-  };
   iphone = native {
     pname = "iphone-transfer";
     src = dots + "/iphone-transfer/.local/share/iphone-transfer";
@@ -107,7 +96,6 @@ in
     pkgs.pulseaudio
     pkgs.coreutils
   ];
-  formula-plot = wrapped "formula-plot-1.0.0" plot "plot-native" [ ];
   iphone-transfer = wrapped "iphone-transfer-1.0.0" iphone "iphone-transfer-native" [
     tailscale
     pkgs.zenity

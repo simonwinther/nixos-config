@@ -28,7 +28,6 @@ class Tool:
 
 TOOLS = (
     Tool("background-grid", "background-grid", ".local/share/background-grid", ("background-grid-native",)),
-    Tool("bin", "plot", ".local/share/plot", ("plot-native",)),
     Tool("chrome", "dictation-volume-duck", ".local/share/dictation-volume-duck", ("dictation-volume-duck-native",)),
     Tool("cluster", "cluster", ".local/share/cluster", ("cluster-native",)),
     Tool("desktop-tools", "desktop-media", ".local/share/desktop-media", ("desktop-media-native",)),
@@ -40,6 +39,7 @@ TOOLS = (
     Tool("file-picker", "file-picker", ".local/share/file-picker", ("file-picker-native", "file-picker-drag")),
     Tool("hendrix", "hendrix", ".local/share/hendrix/ssh", ("hendrix-ssh",)),
     Tool("iphone-transfer", "iphone-transfer", ".local/share/iphone-transfer", ("iphone-transfer-native",)),
+    Tool("plot", "plot", ".local/share/plot", ("plot-native",)),
 )
 
 

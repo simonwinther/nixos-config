@@ -247,6 +247,64 @@ class SearchTests(unittest.TestCase):
             self.assertIsNone(self.process.poll(), (self.root / "service.log").read_text())
         self.assertEqual(self.query("calc", "1+1")[0]["text"], "2")
 
+    def test_graphs_share_one_plotter_that_may_leave_at_any_time(self):
+        plotter = self.root / "bin/plot"
+        plotter.write_text("#!" + os.sys.executable + f"""
+import json, sys, time
+from pathlib import Path
+root = Path({str(self.root)!r})
+with (root / "plot").open("a") as log: log.write(json.dumps(sys.argv[1:]) + "\\n")
+if "--output" in sys.argv:
+    Path(sys.argv[sys.argv.index("--output") + 1]).write_text("large " + sys.argv[-1])
+    sys.exit()
+for line in sys.stdin:
+    asked = json.loads(line)
+    if asked["text"] == "leave": sys.exit()
+    if asked["text"] == "slow": time.sleep(0.5)
+    problem = asked["text"] == "bad"
+    if not problem: Path(asked["file"]).write_text(asked["text"])
+    print(json.dumps(dict(id=asked["id"], drawn=not problem, note="Unknown name" if problem else "", problem=problem)), flush=True)
+""")
+        plotter.chmod(0o700)
+        look = json.dumps({"size": [600, 320], "scale": 1.2, "background": "#000000"})
+        started = lambda: len((self.root / "plot").read_text().splitlines()) if (self.root / "plot").exists() else 0
+
+        self.assertEqual(self.query("plot", " sin(x) ")[0]["identifier"], "sin(x)")
+        self.assertEqual(started(), 0, "nobody asked for a picture")
+        pictures = []
+        for text in ("sin(x)", "x^2 'a $HOME"):
+            item = self.query("plot", text, mode=look)[0]
+            self.assertEqual((item["text"], item["subtext"], item["state"]), (text, "", []))
+            self.assertEqual(Path(item["preview"]).read_text(), text)
+            pictures.append(item["preview"])
+        self.assertNotEqual(*pictures)
+        item = self.query("plot", "bad", mode=look)[0]
+        self.assertEqual((item["preview"], item["subtext"], item["state"]), ("", "Unknown name", ["problem"]))
+        with self.connection() as connection:
+            for text in ("slow", "cos(x)"):
+                request(connection, 0, {"providers": ["plot"], "query": text, "mode": look})
+            kind, body = response(connection)
+            self.assertEqual((kind, json.loads(body)["item"]["text"]), (0, "cos(x)"))
+        self.assertEqual(started(), 1, "one plotter answers everything")
+        self.assertEqual(self.query("plot", "leave", mode=look)[0]["state"], ["problem"])
+        self.assertEqual(self.query("plot", "x", mode=look)[0]["state"], [])
+
+        self.activate("plot", "open", "-x^2")
+        self.activate("plot", "open", "", context="fixture-context")
+        deadline = time.monotonic() + 2
+        opened = []
+        while len(opened) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+            log = self.root / "uwsm-app"
+            opened = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        self.assertCountEqual(opened, [
+            ["--", "plot", "--", "-x^2"],
+            ["--", "hyprspace-launch", "--context", "fixture-context", "--", "plot"],
+        ])
+        self.activate("plot", "copypicture", "sin(x)")
+        self.assertEqual((self.root / "copied").read_text(), "large sin(x)")
+        self.assertFalse((self.root / "run/desktop-search/plot-copy.png").exists())
+
     def test_tasks_and_pause_state_survive_restart(self):
         self.activate("todo", "create")
         self.activate("todo", "save", query="in 10m > Literal $HOME; task !")
