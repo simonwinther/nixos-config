@@ -152,6 +152,7 @@ in
       fastfetch
       git
       git-lfs
+      gitleaks
       delta
       lazygit
       yaru-theme

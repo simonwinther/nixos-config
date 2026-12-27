@@ -122,6 +122,24 @@
         python ${./test_nh_timed.py} -v
         touch "$out"
       '';
+  git-push-check =
+    pkgs.runCommand "git-push-check"
+      {
+        nativeBuildInputs = with pkgs; [
+          python3
+          git
+          gitleaks
+        ];
+      }
+      ''
+        export PYTHONDONTWRITEBYTECODE=1
+        cp -r ${../dotfiles/git/.config/git} git
+        chmod -R u+w git
+        patchShebangs git
+        export GIT_CONFIG_DIR=$PWD/git
+        python ${./test_git_push_check.py} -v
+        touch "$out"
+      '';
   file-picker-integration =
     let
       homes = map (host: self.nixosConfigurations.${host}.config.home-manager.users.simon) [
