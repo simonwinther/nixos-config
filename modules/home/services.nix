@@ -127,7 +127,12 @@ in
             "desktop-prepare.service"
             "desktop-search.service"
           ];
-          Wants = [ "desktop-search.service" ];
+          # Updates start units one by one. Without this, the bar could start
+          # first and keep the monitors from before the update.
+          Wants = [
+            "desktop-prepare.service"
+            "desktop-search.service"
+          ];
         };
         Service = unit.Service // {
           ExecReload = "${pkgs.coreutils}/bin/kill -USR2 $MAINPID";
