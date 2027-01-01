@@ -247,6 +247,63 @@ class SearchTests(unittest.TestCase):
             self.assertIsNone(self.process.poll(), (self.root / "service.log").read_text())
         self.assertEqual(self.query("calc", "1+1")[0]["text"], "2")
 
+    def test_conversions_need_the_network_only_for_new_exchange_rates(self):
+        page, calls = self.root / "page", self.root / "curl"
+        downloader = self.root / "bin/curl"
+        downloader.write_text("#!" + os.sys.executable + f"""
+import json, sys
+from pathlib import Path
+with Path({str(calls)!r}).open("a") as log: log.write(json.dumps(sys.argv[1:]) + "\\n")
+page = Path({str(page)!r})
+sys.exit(sys.stdout.write(page.read_text()) and 0 if page.exists() else 6)
+""")
+        downloader.chmod(0o700)
+        downloads = lambda: calls.read_text().splitlines() if calls.exists() else []
+        convert = lambda query, provider="convert": [
+            (item["text"], item["subtext"]) for item in self.query(provider, query)]
+        def restart():
+            self.stop()
+            self.start()
+
+        self.assertEqual(convert("5 m to cm"), [("5 m = 500 cm", "1 m = 100 cm")])
+        self.assertEqual(convert("7 days to die"), [])
+        self.assertEqual(downloads(), [], "units never use the network")
+
+        for _ in range(3):
+            self.assertEqual(convert("29.18 euro to dkk"), [])
+        self.assertEqual(len(downloads()), 1, "typing does not wait for a missing connection again")
+
+        page.write_text("<Cube time='2020-02-03'><Cube currency='DKK' rate='7.4747'/><Cube currency='USD' rate='1.0677'/></Cube>")
+        restart()
+        expected = [("29.18 EUR = 218.11 DKK", "1 EUR = 7.4747 DKK · ECB 3 Feb 2020")]
+        self.assertEqual(convert("29.18 euro to dkk"), expected)
+        self.assertEqual(convert("29,18 € to kr", "calc"), expected)
+        self.assertEqual(convert("100 abc to dkk"), [])
+        self.assertEqual(len(downloads()), 2)
+        for call in downloads():
+            self.assertNotIn("29", call, "amounts stay on this computer")
+            self.assertTrue(json.loads(call)[-1].startswith("https://www.ecb.europa.eu/"))
+
+        table = self.root / "cache/desktop-search/exchange-rates.xml"
+        for reply in (None, "<html>Sign in to this network</html>"):
+            page.unlink(missing_ok=True)
+            if reply:
+                page.write_text(reply)
+            os.utime(table, (0, 0))
+            restart()
+            before = len(downloads())
+            self.assertEqual(convert("29.18 euro to dkk"), expected, "old rates still answer")
+            self.assertEqual(len(downloads()), before + 1)
+
+        answer = self.query("convert", "250000 dkk to eur")[0]
+        self.assertEqual(answer["text"], "250 000 DKK = 33 446.16 EUR")
+        self.activate("convert", "copy", answer["identifier"])
+        self.assertEqual((self.root / "copied").read_text(), "33446.16 EUR")
+        self.activate("convert", "copynumber", answer["identifier"])
+        self.assertEqual((self.root / "copied").read_text(), "33446.16")
+        self.activate("convert", "save", answer["identifier"])
+        self.assertEqual(self.query("calc")[0]["text"], "33446.16 EUR")
+
     def test_graphs_share_one_plotter_that_may_leave_at_any_time(self):
         plotter = self.root / "bin/plot"
         plotter.write_text("#!" + os.sys.executable + f"""

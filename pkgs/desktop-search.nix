@@ -4,6 +4,7 @@
   makeWrapper,
   pkg-config,
   sqlite,
+  curl,
   fd,
   wl-clipboard,
   xdg-utils,
@@ -33,6 +34,7 @@ rustPlatform.buildRustPackage {
     wrapProgram "$out/bin/desktop-search" \
       --prefix PATH : ${
         lib.makeBinPath [
+          curl
           fd
           wl-clipboard
           xdg-utils
