@@ -664,7 +664,7 @@
     "arch": "kdenlive",
     "referenceVersion": "26.08.0-1",
     "kind": "package",
-    "source": "stable",
+    "source": "unstable",
     "attribute": "kdePackages.kdenlive",
     "group": "applications"
   },
