@@ -15,21 +15,16 @@ let
       terminalTheme = true;
       desktopTheme = true;
       inherit wallpaper;
-      wallpapers."*" = wallpaper;
     }
   );
   applyPreferences = pkgs.writeText "apply-desktop-appearance.py" ''
-    import json
     import sys
     from pathlib import Path
 
     sys.path.insert(0, "${packages.desktop-tools}/share/desktop-tools")
     import desktopctl
 
-    with desktopctl.state_lock():
-        state = desktopctl.load_state()
-        state.update(json.loads(Path("${preferences}").read_text()))
-        desktopctl.save_state(state)
+    desktopctl.seed_appearance(desktopctl.read_json(Path("${preferences}")))
   '';
   scaled = n: toString (n * cfg.terminalScale);
   padding = n: toString (builtins.floor (n * cfg.terminalScale + 0.5));

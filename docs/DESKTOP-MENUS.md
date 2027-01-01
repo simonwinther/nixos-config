@@ -19,8 +19,10 @@ shows 1–9 and 0; Wi-Fi uses an icon with connection details in the tooltip. Mo
 keeps menus attached to the notch.
 
 Launcher prefixes: `/` modes, `.` files, `:` symbols, `=` calculator, `@` web,
-`>` commands, `$` clipboard and `gh ` repositories. Unicode and tasks are also
-available from modes. Ctrl+O opens the selected item's actions and provider
+`>` commands, `$` clipboard, `gh ` repositories and `plot ` graphs. Unicode and tasks
+are also available from modes. `plot sin(x)/x` draws while you type, and Enter opens the
+graph in [Plot](../dotfiles/plot/README.md). Conversions need no prefix: `5 m to cm`,
+`6 ft 2 in to cm` and `29.18 euro to dkk` show their answer, and Enter copies it. Ctrl+O opens the selected item's actions and provider
 controls; Ctrl+Y activates while keeping the picker open. Selection dialogs used
 by command-line tools also render here. With the bar stopped or hidden, a
 transient native process opens only the requested menu and exits on dismissal.
@@ -55,7 +57,7 @@ Theme changes signal running Ghostty and Kitty instances, including Nix-wrapped 
 
 **Style → Font** lists installed monospace families. The choice applies to Ghostty, Kitty, Alacritty, Mako, SwayOSD, desktop bar text, Hyprlock and Fontconfig's monospace alias. It persists across session preparation and rebuilds. The integrated workspace labels use the selected desktop font; application-specific fonts remain their existing preferences. Font/theme reloads are requested on the target when using these controls; a terminal can still require reopening for some font changes.
 
-**Style → Bar style** switches the Rust desktop bar between **Clean** and **Motion**. The same process renders the workspace slider and tray on every selected output, including the minimal clock where configured. Changing styles signals that process for a live reload. `desktopctl bar next` cycles the two styles. The choice persists in desktop state; theme, font, scale, light mode, and hidden-bar preferences apply to both styles. Retired layout selections fall back to Clean.
+**Style → Bar style** switches the Rust desktop bar between **Clean** and **Motion**. The same process renders the workspace slider and tray on every selected output, including the minimal clock where configured. All connected monitors are selected by default, and shortcuts open menus on the focused one. Changing styles signals that process for a live reload. `desktopctl bar next` cycles the two styles. The choice persists in desktop state; theme, font, scale, light mode, and hidden-bar preferences apply to both styles. Retired layout selections fall back to Clean.
 
 Motion uses a compact top-center notch, with numbered workspaces on the left, a clock, quick sound control, Wi-Fi signal and battery, followed by a separator and active system-tray icons. Each monitor shows only its current workspace and occupied local workspaces. General hover or **Super+Ctrl+D** opens the Controls dashboard; the shortcut toggles it closed. Its footer shows CPU, memory and home-filesystem storage usage. A media row appears below the controls when a real track is available, with artwork, track/artist and previous/play/next controls. Paused tracks remain available to resume; no empty player card is shown. Playback follows MPRIS players as they appear, change tracks and disappear, and the dashboard morphs as the row appears or disappears. Artwork downloads and decoding are bounded, cached privately and run off the rendering thread.
 

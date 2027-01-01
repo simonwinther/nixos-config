@@ -71,6 +71,8 @@ in
   };
   project-picker-tui = projectPicker;
   desktop-ring = pkgs.callPackage ./desktop-ring.nix { rustPlatform = unstable.rustPlatform; };
+  formula-plot = pkgs.callPackage ./plot.nix { rustPlatform = unstable.rustPlatform; };
+  package-index = pkgs.callPackage ./package-index { inherit (inputs) nixpkgs; };
   uipro = pkgs.callPackage ./uipro { };
   build-times = (inputs.build-times.overlays.default pkgs pkgs).build-times;
   ferry = pkgs.callPackage ./ferry.nix { source = inputs.ferry; };
@@ -83,6 +85,15 @@ in
   };
   inherit hyprspace;
   breakd = (unstable.callPackage ./breakd/source/packaging/nix/package.nix { }).overrideAttrs (old: {
+    # TOML errors quote the offending line, which can include a private room token.
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace crates/daemon/src/lib.rs \
+        --replace-fail 'breakd_config::load().context("load configuration")?' \
+          'breakd_config::load().map_err(|error| match error {
+              breakd_config::ConfigError::Parse { path, .. } => anyhow::anyhow!("failed to parse {}", path.display()),
+              other => anyhow::Error::from(other),
+          })?'
+    '';
     # Unix-domain socket fixtures exceed SUN_LEN under Nix's long build paths.
     preCheck = (old.preCheck or "") + ''
       export TMPDIR=/tmp

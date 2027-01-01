@@ -38,6 +38,42 @@ class DesktopStateTests(unittest.TestCase):
         self.assertFalse((self.state / "state.json").exists())
         self.assertEqual(self.backups(), [])
 
+    def test_appearance_defaults_seed_a_fresh_home_and_preserve_interactive_choices(self):
+        defaults = {"bar": "native-motion", "theme": "forest-green", "terminalTheme": True,
+                    "desktopTheme": True, "wallpaper": "/default.jpg"}
+        ctl.seed_appearance(defaults)
+        self.assertEqual(ctl.state(), {**defaults, "schemaVersion": ctl.STATE_VERSION,
+                                       "wallpapers": {"*": "/default.jpg"}})
+        chosen = {"bar": "native-clean", "theme": "tokyoled", "terminalTheme": False,
+                  "desktopTheme": False, "wallpaper": "/legacy.jpg",
+                  "wallpapers": {"*": "/chosen.jpg", "DP-1": "/monitor.jpg"},
+                  "schemaVersion": ctl.STATE_VERSION, "extension": {"keep": True}}
+        original = self.put_state(chosen)
+        with patch.object(ctl, "save_state") as save:
+            ctl.seed_appearance(defaults)
+            save.assert_not_called()
+        self.assertEqual((self.state / "state.json").read_bytes(), original)
+        self.assertEqual(ctl.default_wallpaper(ctl.state()), "/chosen.jpg")
+
+    def test_seeding_partial_appearance_preserves_the_effective_wallpaper(self):
+        defaults = {"theme": "forest-green", "wallpaper": "/default.jpg"}
+        for saved, expected in [
+            ({"wallpaper": "/legacy.jpg"}, "/legacy.jpg"),
+            ({"wallpapers": {"*": "/chosen.jpg"}}, "/chosen.jpg"),
+            ({"wallpapers": {"DP-1": "/other.jpg"}}, "/default.jpg"),
+        ]:
+            with self.subTest(saved=saved):
+                self.put_state(saved)
+                ctl.seed_appearance(defaults)
+                value = ctl.state()
+                self.assertEqual(value["theme"], "forest-green")
+                self.assertEqual(value["wallpaper"], expected)
+                self.assertEqual(value["wallpapers"], {"*": expected, **saved.get("wallpapers", {})})
+        self.put_state({"theme": "tokyoled"})
+        (self.state / "background").symlink_to("/linked.jpg")
+        ctl.seed_appearance(defaults)
+        self.assertEqual(ctl.default_wallpaper(ctl.state()), "/linked.jpg")
+
     def test_legacy_migrations_preserve_all_choices_and_extension_fields(self):
         original = {"theme": "catppuccin-latte", "font": "Test Mono", "terminalTheme": False,
                     "desktopTheme": True, "aboutArt": False, "screensaver": "matrix",

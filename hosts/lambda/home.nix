@@ -18,12 +18,4 @@ in
     claude-remote-control = remoteControl "nixos-config" "lambda";
     claude-remote-control-thesis = remoteControl "dev/thesis" "lambda-thesis";
   };
-
-  desktop.outputs = {
-    full = [
-      "eDP-1"
-      "HDMI-A-1"
-    ];
-    minimal = [ ];
-  };
 }

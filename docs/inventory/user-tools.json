@@ -209,12 +209,12 @@
     {
       "referenceCommand": "plot",
       "kind": "portable_source",
-      "source": "dotfiles/bin/.local/bin/plot"
+      "source": "dotfiles/plot/.local/bin/plot"
     },
     {
       "referenceCommand": "plot-build",
       "kind": "portable_source",
-      "source": "dotfiles/bin/.local/bin/plot-build"
+      "source": "dotfiles/plot/.local/bin/plot-build"
     },
     {
       "referenceCommand": "receive-iphone-files",

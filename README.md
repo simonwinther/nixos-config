@@ -53,7 +53,7 @@ Dated results, including native menu and search checks, are in [VALIDATION.md](d
 
 For another distribution, first install the programs listed in the package map and use the same pinned compositor/plugin versions. Simulate deployment to an explicit target with `scripts/stow-portable TARGET`; use `--apply` only after resolving all conflicts and backing up that target. No `--adopt`, manual links, or overwrite flags are used. Native tool source and Cargo locks are included; their portable `*-build` helpers build into XDG cache. See [PORTABLE.md](docs/PORTABLE.md) for user services.
 
-Do not publish the reference inventory without reviewing its personal paths and account names. Both repositories have a GitHub remote (`origin`). Their working trees contain no copied login credentials; [AUDIT-2026-11.md](docs/AUDIT-2026-11.md) lists credentials that remain in the dotfiles history and need rotation. Provenance is recorded in `docs/inventory/reference.json`; third-party license notices remain in their source trees and `docs/licenses/`.
+Do not publish the reference inventory without reviewing its personal paths and account names. Both repositories have a GitHub remote (`origin`). Before every push, Git runs [check-secrets](dotfiles/git/.config/git/hooks/check-secrets), which stops commits that contain a secret. Their working trees contain no copied login credentials; [AUDIT-2026-11.md](docs/AUDIT-2026-11.md) lists credentials that remain in the dotfiles history and need rotation. Provenance is recorded in `docs/inventory/reference.json`; third-party license notices remain in their source trees and `docs/licenses/`.
 
 ## Repository checkout
 

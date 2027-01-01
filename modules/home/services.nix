@@ -127,7 +127,12 @@ in
             "desktop-prepare.service"
             "desktop-search.service"
           ];
-          Wants = [ "desktop-search.service" ];
+          # Updates start units one by one. Without this, the bar could start
+          # first and keep the monitors from before the update.
+          Wants = [
+            "desktop-prepare.service"
+            "desktop-search.service"
+          ];
         };
         Service = unit.Service // {
           ExecReload = "${pkgs.coreutils}/bin/kill -USR2 $MAINPID";
@@ -224,8 +229,18 @@ in
         TimeoutStartSec = "1min";
       };
     };
+    # Don't retry a broken configuration every two seconds for the entire session.
     breakd = lib.mkIf (profile != "live" && profile != "recovery") (
-      service "Break reminders and posture coaching" "${packages.breakd}/bin/breakd daemon"
+      lib.recursiveUpdate
+        (service "Break reminders and posture coaching" "${packages.breakd}/bin/breakd daemon")
+        {
+          # Start on demand with systemctl --user start breakd.
+          Install.WantedBy = [ ];
+          Unit = {
+            StartLimitIntervalSec = 30;
+            StartLimitBurst = 5;
+          };
+        }
     );
     canvas-mcp = lib.mkIf (profile != "live" && profile != "recovery") {
       Unit = {

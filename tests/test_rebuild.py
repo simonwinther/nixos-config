@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -302,6 +303,40 @@ else:
         result = self.run_helper("activate", ok=False)
         self.assertIn("differ from the recorded build", result.stdout)
         self.assertEqual(len(self.commands()), 1)
+
+    def commit_on_first_result_lookup(self):
+        # The first out-link lookup falls between post-build verification and recording.
+        stub = self.tools / "readlink"
+        stub.write_text(f"""#!{sys.executable}
+import os, pathlib, subprocess, sys
+if sys.argv[-1] == {str(self.state / "nixos-rebuild/desktop-result")!r}:
+    pathlib.Path(__file__).unlink()
+    repo = pathlib.Path(os.environ["repo"])
+    (repo / "flake.lock").write_text("changed after verification\\n")
+    subprocess.run(["git", "-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "commit", "-qam", "concurrent change"], check=True)
+os.execv({shutil.which("readlink")!r}, sys.argv)
+""")
+        stub.chmod(0o755)
+
+    def test_build_records_verified_revision_even_if_source_changes_before_recording(self):
+        verified = self.git(self.repo, "rev-parse", "HEAD")
+        self.commit_on_first_result_lookup()
+        self.run_helper("build")
+        self.assertNotEqual(self.git(self.repo, "rev-parse", "HEAD"), verified)
+        record = (self.state / "nixos-rebuild/desktop-build").read_text()
+        self.assertIn(f"Revision: {verified}\n", record)
+        result = self.run_helper("activate", ok=False)
+        self.assertIn("differ from the recorded build", result.stdout)
+        self.assertEqual([cmd[0] for cmd in self.commands()], ["nix"])
+
+    def test_update_refuses_switch_if_source_changes_before_recording(self):
+        self.git(self.repo, "branch", "-M", "main")
+        self.git(self.repo, "remote", "add", "origin", str(self.repo))
+        self.commit_on_first_result_lookup()
+        result = self.run_helper("update", ok=False)
+        self.assertIn("differ from the recorded build", result.stdout)
+        self.assertEqual([cmd[0] for cmd in self.commands()], ["nix"])
 
     def test_changed_output_refuses_activation(self):
         self.run_helper("build")

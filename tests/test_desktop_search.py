@@ -247,6 +247,121 @@ class SearchTests(unittest.TestCase):
             self.assertIsNone(self.process.poll(), (self.root / "service.log").read_text())
         self.assertEqual(self.query("calc", "1+1")[0]["text"], "2")
 
+    def test_conversions_need_the_network_only_for_new_exchange_rates(self):
+        page, calls = self.root / "page", self.root / "curl"
+        downloader = self.root / "bin/curl"
+        downloader.write_text("#!" + os.sys.executable + f"""
+import json, sys
+from pathlib import Path
+with Path({str(calls)!r}).open("a") as log: log.write(json.dumps(sys.argv[1:]) + "\\n")
+page = Path({str(page)!r})
+sys.exit(sys.stdout.write(page.read_text()) and 0 if page.exists() else 6)
+""")
+        downloader.chmod(0o700)
+        downloads = lambda: calls.read_text().splitlines() if calls.exists() else []
+        convert = lambda query, provider="convert": [
+            (item["text"], item["subtext"]) for item in self.query(provider, query)]
+        def restart():
+            self.stop()
+            self.start()
+
+        self.assertEqual(convert("5 m to cm"), [("5 m = 500 cm", "1 m = 100 cm")])
+        self.assertEqual(convert("7 days to die"), [])
+        self.assertEqual(downloads(), [], "units never use the network")
+
+        for _ in range(3):
+            self.assertEqual(convert("29.18 euro to dkk"), [])
+        self.assertEqual(len(downloads()), 1, "typing does not wait for a missing connection again")
+
+        page.write_text("<Cube time='2020-02-03'><Cube currency='DKK' rate='7.4747'/><Cube currency='USD' rate='1.0677'/></Cube>")
+        restart()
+        expected = [("29.18 EUR = 218.11 DKK", "1 EUR = 7.4747 DKK · ECB 3 Feb 2020")]
+        self.assertEqual(convert("29.18 euro to dkk"), expected)
+        self.assertEqual(convert("29,18 € to kr", "calc"), expected)
+        self.assertEqual(convert("100 abc to dkk"), [])
+        self.assertEqual(len(downloads()), 2)
+        for call in downloads():
+            self.assertNotIn("29", call, "amounts stay on this computer")
+            self.assertTrue(json.loads(call)[-1].startswith("https://www.ecb.europa.eu/"))
+
+        table = self.root / "cache/desktop-search/exchange-rates.xml"
+        for reply in (None, "<html>Sign in to this network</html>"):
+            page.unlink(missing_ok=True)
+            if reply:
+                page.write_text(reply)
+            os.utime(table, (0, 0))
+            restart()
+            before = len(downloads())
+            self.assertEqual(convert("29.18 euro to dkk"), expected, "old rates still answer")
+            self.assertEqual(len(downloads()), before + 1)
+
+        answer = self.query("convert", "250000 dkk to eur")[0]
+        self.assertEqual(answer["text"], "250 000 DKK = 33 446.16 EUR")
+        self.activate("convert", "copy", answer["identifier"])
+        self.assertEqual((self.root / "copied").read_text(), "33446.16 EUR")
+        self.activate("convert", "copynumber", answer["identifier"])
+        self.assertEqual((self.root / "copied").read_text(), "33446.16")
+        self.activate("convert", "save", answer["identifier"])
+        self.assertEqual(self.query("calc")[0]["text"], "33446.16 EUR")
+
+    def test_graphs_share_one_plotter_that_may_leave_at_any_time(self):
+        plotter = self.root / "bin/plot"
+        plotter.write_text("#!" + os.sys.executable + f"""
+import json, sys, time
+from pathlib import Path
+root = Path({str(self.root)!r})
+with (root / "plot").open("a") as log: log.write(json.dumps(sys.argv[1:]) + "\\n")
+if "--output" in sys.argv:
+    Path(sys.argv[sys.argv.index("--output") + 1]).write_text("large " + sys.argv[-1])
+    sys.exit()
+for line in sys.stdin:
+    asked = json.loads(line)
+    if asked["text"] == "leave": sys.exit()
+    if asked["text"] == "slow": time.sleep(0.5)
+    problem = asked["text"] == "bad"
+    if not problem: Path(asked["file"]).write_text(asked["text"])
+    print(json.dumps(dict(id=asked["id"], drawn=not problem, note="Unknown name" if problem else "", problem=problem)), flush=True)
+""")
+        plotter.chmod(0o700)
+        look = json.dumps({"size": [600, 320], "scale": 1.2, "background": "#000000"})
+        started = lambda: len((self.root / "plot").read_text().splitlines()) if (self.root / "plot").exists() else 0
+
+        self.assertEqual(self.query("plot", " sin(x) ")[0]["identifier"], "sin(x)")
+        self.assertEqual(started(), 0, "nobody asked for a picture")
+        pictures = []
+        for text in ("sin(x)", "x^2 'a $HOME"):
+            item = self.query("plot", text, mode=look)[0]
+            self.assertEqual((item["text"], item["subtext"], item["state"]), (text, "", []))
+            self.assertEqual(Path(item["preview"]).read_text(), text)
+            pictures.append(item["preview"])
+        self.assertNotEqual(*pictures)
+        item = self.query("plot", "bad", mode=look)[0]
+        self.assertEqual((item["preview"], item["subtext"], item["state"]), ("", "Unknown name", ["problem"]))
+        with self.connection() as connection:
+            for text in ("slow", "cos(x)"):
+                request(connection, 0, {"providers": ["plot"], "query": text, "mode": look})
+            kind, body = response(connection)
+            self.assertEqual((kind, json.loads(body)["item"]["text"]), (0, "cos(x)"))
+        self.assertEqual(started(), 1, "one plotter answers everything")
+        self.assertEqual(self.query("plot", "leave", mode=look)[0]["state"], ["problem"])
+        self.assertEqual(self.query("plot", "x", mode=look)[0]["state"], [])
+
+        self.activate("plot", "open", "-x^2")
+        self.activate("plot", "open", "", context="fixture-context")
+        deadline = time.monotonic() + 2
+        opened = []
+        while len(opened) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+            log = self.root / "uwsm-app"
+            opened = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        self.assertCountEqual(opened, [
+            ["--", "plot", "--", "-x^2"],
+            ["--", "hyprspace-launch", "--context", "fixture-context", "--", "plot"],
+        ])
+        self.activate("plot", "copypicture", "sin(x)")
+        self.assertEqual((self.root / "copied").read_text(), "large sin(x)")
+        self.assertFalse((self.root / "run/desktop-search/plot-copy.png").exists())
+
     def test_tasks_and_pause_state_survive_restart(self):
         self.activate("todo", "create")
         self.activate("todo", "save", query="in 10m > Literal $HOME; task !")

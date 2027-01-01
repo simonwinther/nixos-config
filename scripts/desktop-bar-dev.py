@@ -131,8 +131,10 @@ def nix_shell(command):
                "--command", "python3", str(Path(__file__).resolve()),
                "--in-shell", command]
     # Evaluation and compilation share one memory budget, so a build slows
-    # down or fails instead of exhausting the desktop's memory.
+    # down or fails instead of exhausting the desktop's memory. The ${...} in
+    # the expression belongs to Nix, not to systemd's own expansion.
     os.execvp("systemd-run", ["systemd-run", "--user", "--scope", "--quiet",
+                              "--expand-environment=no",
                               "--property=MemoryHigh=40%", "--property=MemoryMax=55%",
                               "--", *develop])
 
