@@ -149,6 +149,45 @@ def exercise(context):
     tap(1)
     context.wait_for(context.no_backdrop)
 
+    # A fullscreen application covers the resting notch. Menus still open above
+    # it, and closing one restores whatever the window mode showed before.
+    notch = lambda: context.pixel("WAYLAND-1", context.width // 2 - 100, 3)
+    resting = notch()
+    client = context.start([str(context.fullscreen_client), "Notch fullscreen fixture"], "notch-fullscreen")
+    try:
+        def fixture_mode():
+            return next((window["fullscreen"] for window in json.loads(context.control("-j", "clients"))
+                         if window.get("class") == "hs-capture-fixture"), None)
+
+        def toggle(mode, expected):
+            context.control("eval", "hl.dispatch(hl.dsp.window.fullscreen({mode=" + json.dumps(mode) + "}))")
+            context.wait_for(lambda: fixture_mode() == expected)
+
+        def open_and_close_dashboard(name):
+            dashboard()
+            context.wait_for(lambda: context.settled_height(312))
+            context.wait_for(lambda: notch() == resting)
+            context.capture("motion-" + name + "-menu")
+            dashboard()
+            context.wait_for(context.no_backdrop)
+
+        context.wait_for(lambda: fixture_mode() == 0)
+        toggle("fullscreen", 2)
+        context.wait_for(lambda: notch() != resting)
+        covered = notch()
+        context.capture("motion-fullscreen")
+        open_and_close_dashboard("fullscreen")
+        context.wait_for(lambda: notch() == covered)
+        toggle("fullscreen", 0)
+        context.wait_for(lambda: notch() == resting)
+        toggle("maximized", 1)
+        open_and_close_dashboard("maximized")
+        time.sleep(0.2)
+        assert notch() == resting, "Closing a menu hid the notch over a maximized window"
+    finally:
+        client.terminate()
+        client.wait(timeout=3)
+
     context.style("native-clean")
     # Menus must paint above a fullscreen application, not just acquire focus.
     context.control("eval", 'hl.window_rule({match={class="hs-capture-fixture"},fullscreen=true})')
@@ -182,6 +221,7 @@ def exercise(context):
         tap(1)
         context.wait_for(context.no_backdrop, timeout=2)
         position = ("WAYLAND-1", context.width // 2, context.height // 2)
+        context.move(50, context.height - 50)  # Captures include the pointer.
         background = context.pixel(*position)
         for name, modifiers, key, panel in (
             ("apps", [125], 57, "apps"),
